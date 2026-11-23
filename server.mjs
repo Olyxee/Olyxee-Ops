@@ -81,7 +81,8 @@ const appPool = opsConnectionString
   : null;
 const upload = multer({
   storage: multer.memoryStorage(),
-  limits: { fileSize: 10 * 1024 * 1024 },
+  // Vercel rejects request bodies over 4.5 MB before they reach this code, so stay safely under that and answer clearly.
+  limits: { fileSize: 4 * 1024 * 1024 },
   fileFilter: (_request, file, callback) => {
     const allowed = file.mimetype.startsWith("image/") || ["application/pdf", "text/plain", "application/zip", "application/x-zip-compressed"].includes(file.mimetype);
     callback(allowed ? null : new Error("Unsupported file type."), allowed);
@@ -3071,30 +3072,57 @@ app.post("/api/objectives/:id/progress", requireAuth, requireAccount, async (req
   }
 });
 
-app.post("/api/assets", requireAuth, requireAccount, upload.single("file"), async (request, response) => {
+// Uploaded files are kept in the Ops database (one row of bytes per asset). The object storage this code first used only
+// exists on Replit, so on any other host (Vercel) every upload failed. Older assets, if any, are still read from it.
+let assetDataReady = null;
+const ensureAssetData = () => (assetDataReady ??= appPool.query(`
+  CREATE TABLE IF NOT EXISTS public.app_asset_data (
+    asset_id uuid PRIMARY KEY REFERENCES public.app_assets(id) ON DELETE CASCADE,
+    data bytea NOT NULL
+  )`).catch((error) => { assetDataReady = null; throw error; }));
+
+const receiveUpload = (request, response, next) => {
+  upload.single("file")(request, response, (error) => {
+    if (!error) return next();
+    if (error.code === "LIMIT_FILE_SIZE") return response.status(413).json({ error: "That file is too large. Uploads can be up to 4 MB, so zip it, compress it or split it." });
+    return response.status(400).json({ error: error.message || "The file could not be uploaded." });
+  });
+};
+
+app.post("/api/assets", requireAuth, requireAccount, receiveUpload, async (request, response) => {
+  try {
   if (!request.file) return response.status(400).json({ error: "A file is required." });
   const kind = String(request.body.kind || "");
   if (!["profile", "project_logo", "document", "image"].includes(kind)) return response.status(400).json({ error: "Invalid asset kind." });
   if (/zip/.test(request.file.mimetype) && request.file.buffer.subarray(0, 2).toString("latin1") !== "PK") {
     return response.status(400).json({ error: "That file is not a valid zip archive." });
   }
-  const extension = request.file.originalname.includes(".") ? `.${request.file.originalname.split(".").pop().replace(/[^a-z0-9]/gi, "").toLowerCase()}` : "";
-  const objectKey = `olyxee/${request.appAccount.id}/${crypto.randomUUID()}${extension}`;
-  let objectStorage;
-  try {
-    objectStorage = new ObjectStorageClient();
-  } catch {
-    return response.status(503).json({ error: "App Storage has not been configured yet." });
-  }
-  const uploaded = await objectStorage.uploadFromBytes(objectKey, request.file.buffer, { compress: false });
-  if (!uploaded.ok) return response.status(503).json({ error: "File storage is temporarily unavailable." });
+  await ensureAssetData();
   const externalPerson = await resolveExternalPerson(request.appAccount.email);
-  const result = await appPool.query(`
-    INSERT INTO public.app_assets (owner_user_id, external_person_id, asset_kind, storage_path, original_filename, mime_type, byte_size)
-    VALUES ($1, $2, $3, $4, $5, $6, $7)
-    RETURNING id
-  `, [request.appAccount.id, externalPerson?.external_id || null, kind, objectKey, request.file.originalname, request.file.mimetype, request.file.size]);
+  const client = await appPool.connect();
+  let assetId;
+  try {
+    await client.query("BEGIN");
+    const inserted = await client.query(`
+      INSERT INTO public.app_assets (owner_user_id, external_person_id, asset_kind, storage_path, original_filename, mime_type, byte_size)
+      VALUES ($1, $2, $3, $4, $5, $6, $7)
+      RETURNING id
+    `, [request.appAccount.id, externalPerson?.external_id || null, kind, `db:${crypto.randomUUID()}`, request.file.originalname, request.file.mimetype, request.file.size]);
+    assetId = inserted.rows[0].id;
+    await client.query("INSERT INTO public.app_asset_data (asset_id, data) VALUES ($1, $2)", [assetId, request.file.buffer]);
+    await client.query("COMMIT");
+  } catch (error) {
+    await client.query("ROLLBACK").catch(() => {});
+    throw error;
+  } finally {
+    client.release();
+  }
+  const result = { rows: [{ id: assetId }] };
   return response.status(201).json({ id: result.rows[0].id, url: `/api/assets/${result.rows[0].id}` });
+  } catch (error) {
+    console.error("Asset upload failed:", error instanceof Error ? error.message : "Unknown error");
+    return response.status(503).json({ error: "The file could not be saved. Please try again." });
+  }
 });
 
 app.get("/api/assets/:id", requireAuth, requireAccount, async (request, response) => {
@@ -3137,8 +3165,17 @@ app.get("/api/assets/:id", requireAuth, requireAccount, async (request, response
   response.type(asset.mime_type);
   response.set("Cache-Control", "private, max-age=3600");
   response.set("Content-Disposition", `inline; filename="${asset.original_filename.replace(/"/g, "")}"`);
-  const objectStorage = new ObjectStorageClient();
-  return objectStorage.downloadAsStream(asset.storage_path).pipe(response);
+  try {
+    await ensureAssetData();
+    const stored = await appPool.query("SELECT data FROM public.app_asset_data WHERE asset_id = $1", [asset.id]);
+    if (stored.rows[0]) return response.send(stored.rows[0].data);
+    const objectStorage = new ObjectStorageClient();
+    return objectStorage.downloadAsStream(asset.storage_path).pipe(response);
+  } catch (error) {
+    console.error("Asset download failed:", error instanceof Error ? error.message : "Unknown error");
+    response.removeHeader("Content-Disposition");
+    return response.status(503).type("application/json").json({ error: "This file could not be loaded right now." });
+  }
 });
 
 if (isProduction) {

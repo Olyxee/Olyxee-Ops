@@ -176,8 +176,12 @@ function useStore<T>(key:string, initial:T, autoPersist=true){
 async function uploadAsset(file:File,kind:"profile"|"project_logo"|"document"|"image"){
   const form=new FormData();form.append("file",file);form.append("kind",kind);
   const response=await fetch("/api/assets",{method:"POST",body:form});
-  if(!response.ok)throw new Error((await response.json()).error||"Upload failed");
-  return (await response.json()).url as string;
+  const text=await response.text();
+  let payload:{error?:string;url?:string}={};
+  try{payload=JSON.parse(text)}catch{/* not JSON: a proxy or platform error page */}
+  if(!response.ok)throw new Error(payload.error||(response.status===413?"That file is too large. Uploads can be up to 4 MB, so zip it, compress it or split it.":`The upload failed (error ${response.status}). Try a smaller file, or try again in a moment.`));
+  if(!payload.url)throw new Error("The upload did not finish. Please try again.");
+  return payload.url as string;
 }
 
 async function uploadZipped(files:File[]){
