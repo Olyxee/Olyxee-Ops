@@ -33,6 +33,7 @@ import { registerOrgRoutes } from "./server/services/org/routes.mjs";
 import { createDirectorySync } from "./server/services/org/sync.mjs";
 import { fromPgPool, getChart } from "./server/services/org/store.mjs";
 import { buildFunctionsView } from "./server/services/org/functions-view.mjs";
+import { applyProgress, mergeObjectiveProgress, ProgressError } from "./shared/objective-progress.mjs";
 import { assignableByLeader, leadsTeamOnProject, objectiveOwnersFor, peopleLedBy, validTeamIds } from "./shared/project-teams.mjs";
 import { registerPersonalCalendarRoutes } from "./server/services/personal-calendar/routes.mjs";
 import { createPeopleLoader } from "./server/services/org/people-source.mjs";
@@ -2588,7 +2589,7 @@ app.get("/api/state/:key", requireAuth, requireAccount, async (request, response
       value = Array.isArray(value) ? value.filter((department) => department[0] === identity.department) : [];
     } else if (request.params.key === "objectives") {
       // Read-only: the objectives handed to this person (for example a team lead with a Member login).
-      value = Array.isArray(value) ? value.filter((objective) => objective.managerId === identity.externalId || objective.teamLeadId === identity.externalId) : [];
+      value = Array.isArray(value) ? value.filter((objective) => objective.managerId === identity.externalId || objective.teamLeadId === identity.externalId || (objective.assigneeIds || []).includes(identity.externalId)) : [];
     } else if (request.params.key === "audit") {
       value = [];
     }
@@ -2613,6 +2614,10 @@ app.put("/api/state/:key", requireAuth, requireAccount, async (request, response
     ) || new Set(value.map((item) => item[0].toLowerCase())).size !== value.length) {
       return response.status(400).json({ error: "Only the four official departments can be saved, with unique names and a lead." });
     }
+  }
+  if (request.params.key === "objectives" && Array.isArray(request.body.value) && appRole !== "Member") {
+    const saved = await appPool.query("SELECT state_value FROM workspace_state WHERE state_key = 'objectives'");
+    request.body.value = mergeObjectiveProgress(saved.rows[0]?.state_value, request.body.value);
   }
   if (["Manager", "Member"].includes(appRole) && request.params.key === "staff-statuses") {
     if (!Array.isArray(request.body.value)) {
@@ -2677,6 +2682,16 @@ app.put("/api/state/:key", requireAuth, requireAccount, async (request, response
     );
     if (changedOtherManagerObjective || invalidNewObjective || invalidReassignment) {
       return response.status(403).json({ error: "Managers can create and update only their own weekly objectives." });
+    }
+    {
+      const chart = orgDb && loadOrgPeople ? await getChart(orgDb, loadOrgPeople).catch(() => null) : null;
+      const me = chart?.nodes?.[managerId];
+      const mine = new Set([...(me?.directReports || []), ...(me?.supervisedInterns || []), ...peopleLedBy(await liveFunctionsView().catch(() => ({ functions: [] })), managerId)]);
+      const outsideReach = request.body.value.some((objective) => {
+        const before = new Set(currentById.get(objective.id)?.assigneeIds || []);
+        return (objective.assigneeIds || []).some((ref) => !before.has(ref) && !mine.has(ref));
+      });
+      if (outsideReach) return response.status(403).json({ error: "You can hand objectives only to people who report to you or are in a team you lead." });
     }
     const invalidBlockedTransition = request.body.value.some((objective) =>
       owners.has(objective.managerId)
@@ -2745,6 +2760,28 @@ app.put("/api/state/:key", requireAuth, requireAccount, async (request, response
     ON CONFLICT (state_key) DO UPDATE
     SET state_value = EXCLUDED.state_value, updated_by = EXCLUDED.updated_by, updated_at = now()
   `, [request.params.key, JSON.stringify(stateValue), request.appAccount.id]);
+  if (request.params.key === "objectives" && Array.isArray(stateValue)) {
+    try {
+      const previousById = new Map(previousObjectives.map((objective) => [objective.id, objective]));
+      const handed = new Map();
+      for (const objective of stateValue) {
+        const before = new Set(previousById.get(objective.id)?.assigneeIds || []);
+        for (const ref of objective.assigneeIds || []) if (!before.has(ref)) handed.set(ref, [...(handed.get(ref) || []), objective.title]);
+      }
+      if (handed.size) {
+        const client = await appPool.connect();
+        try {
+          await client.query("BEGIN");
+          for (const [ref, titles] of handed) {
+            await pushNotices(client, [ref], titles.length === 1 ? "New weekly objective for you" : `${titles.length} new weekly objectives for you`, titles.join(", ").slice(0, 240), request.appAccount.id);
+          }
+          await client.query("COMMIT");
+        } catch (error) { await client.query("ROLLBACK").catch(() => {}); throw error; } finally { client.release(); }
+      }
+    } catch (error) {
+      console.error("Objective assignment notice failed:", error instanceof Error ? error.message : "Unknown error");
+    }
+  }
   if (request.params.key === "objectives" && request.appAccount.app_role === "Manager" && Array.isArray(stateValue)) {
     const previousById = new Map(previousObjectives.map((objective) => [objective.id, objective]));
     const newlyBlocked = stateValue.filter((objective) =>
@@ -2974,6 +3011,66 @@ app.post("/api/projects/:id/resources", requireAuth, requireAccount, async (requ
   return response.status(201).json({ resource });
 });
 
+// In-app notices for people (stored with the other workspace notices).
+async function pushNotices(client, userIds, title, body, updatedBy) {
+  const targets = [...new Set(userIds.filter(Boolean))];
+  if (!targets.length) return;
+  await client.query("SELECT pg_advisory_xact_lock(hashtext('workspace_state:notices'))");
+  const current = await client.query("SELECT state_value FROM workspace_state WHERE state_key = 'notices' FOR UPDATE");
+  const notices = Array.isArray(current.rows[0]?.state_value) ? current.rows[0].state_value : [];
+  const time = new Date().toISOString();
+  for (const userId of targets) notices.unshift({ id: crypto.randomUUID(), userId, title, body, read: false, time });
+  await client.query(`
+    INSERT INTO workspace_state (state_key, state_value, updated_by)
+    VALUES ('notices', $1::jsonb, $2)
+    ON CONFLICT (state_key) DO UPDATE
+    SET state_value = EXCLUDED.state_value, updated_by = EXCLUDED.updated_by, updated_at = now()
+  `, [JSON.stringify(notices.slice(0, 500)), updatedBy]);
+}
+
+// Progress on a weekly objective: the people it was handed to (and its owner and the Superadmin) tick checklist items
+// and post updates. Everything else about the objective stays with its owner.
+app.post("/api/objectives/:id/progress", requireAuth, requireAccount, async (request, response) => {
+  if (!appPool) return response.status(503).json({ error: "The database is not configured." });
+  const person = await resolveExternalPerson(request.appAccount.email);
+  const ref = person?.external_id || `account-${request.appAccount.id}`;
+  const client = await appPool.connect();
+  try {
+    await client.query("BEGIN");
+    await client.query("SELECT pg_advisory_xact_lock(hashtext('workspace_state:objectives'))");
+    const row = await client.query("SELECT state_value FROM workspace_state WHERE state_key = 'objectives' FOR UPDATE");
+    const list = Array.isArray(row.rows[0]?.state_value) ? row.rows[0].state_value : [];
+    const index = list.findIndex((objective) => objective.id === request.params.id);
+    if (index < 0) { await client.query("ROLLBACK"); return response.status(404).json({ error: "Objective not found." }); }
+    const objective = list[index];
+    const allowed = (objective.assigneeIds || []).includes(ref) || objective.managerId === ref || ["Superadmin", "Admin"].includes(request.appAccount.app_role);
+    if (!allowed) { await client.query("ROLLBACK"); return response.status(403).json({ error: "This objective was not handed to you." }); }
+    const next = applyProgress(objective, request.body || {}, { ref, name: request.appAccount.display_name || person?.name || request.appAccount.email });
+    list[index] = next;
+    await client.query(`
+      INSERT INTO workspace_state (state_key, state_value, updated_by) VALUES ('objectives', $1::jsonb, $2)
+      ON CONFLICT (state_key) DO UPDATE SET state_value = EXCLUDED.state_value, updated_by = EXCLUDED.updated_by, updated_at = now()
+    `, [JSON.stringify(list), request.appAccount.id]);
+    // tell the owner when someone posts an update, or when the last checklist item is ticked
+    const owner = objective.managerId && objective.managerId !== ref ? objective.managerId : null;
+    const who = request.appAccount.display_name || person?.name || "Someone";
+    if (owner && request.body?.op === "note") {
+      await pushNotices(client, [owner], `Update on ${objective.title}`, `${who}: ${String(request.body.text || "").trim().slice(0, 240)}`, request.appAccount.id);
+    } else if (owner && request.body?.op === "toggle" && request.body.done && next.checklist?.length && next.checklist.every((item) => item.done)) {
+      await pushNotices(client, [owner], `Checklist complete: ${objective.title}`, `${who} ticked off the last item.`, request.appAccount.id);
+    }
+    await client.query("COMMIT");
+    return response.json({ objective: next });
+  } catch (error) {
+    await client.query("ROLLBACK").catch(() => {});
+    if (error instanceof ProgressError) return response.status(error.status).json({ error: error.message });
+    console.error("Objective progress failed:", error instanceof Error ? error.message : "Unknown error");
+    return response.status(503).json({ error: "Could not save your progress." });
+  } finally {
+    client.release();
+  }
+});
+
 app.post("/api/assets", requireAuth, requireAccount, upload.single("file"), async (request, response) => {
   if (!request.file) return response.status(400).json({ error: "A file is required." });
   const kind = String(request.body.kind || "");
@@ -3023,7 +3120,7 @@ app.get("/api/assets/:id", requireAuth, requireAccount, async (request, response
         const objectiveResult = await appPool.query("SELECT state_value FROM workspace_state WHERE state_key = 'objectives'");
         const objectives = Array.isArray(objectiveResult.rows[0]?.state_value) ? objectiveResult.rows[0].state_value : [];
         authorized = objectives.some((objective) => (
-          objective.managerId === identity.externalId
+          (objective.managerId === identity.externalId || (objective.assigneeIds || []).includes(identity.externalId))
           && (objective.resources || []).some((resource) => resource.url === `/api/assets/${asset.id}`)
         ));
       }

@@ -1,0 +1,81 @@
+/* Weekly objectives handed to people: who has it, the checklist they tick off, and their progress notes. */
+.objective-handed { margin-top: 18px; display: grid; gap: 10px; }
+.objective-handed-head { display: flex; align-items: baseline; justify-content: space-between; gap: 12px; }
+.objective-handed-people { display: flex; flex-wrap: wrap; gap: 8px; }
+.objective-handed-person { display: inline-flex; align-items: center; gap: 8px; padding: 5px 12px 5px 5px; border-radius: 999px; background: #f1f4f2; font-size: 13px; font-weight: 600; color: #26342d; }
+.objective-handed-person small { color: #7b8983; font-weight: 500; }
+
+.objective-track { background: #fff; border: 1px solid #e8ece9; border-radius: 22px; padding: 6px 0 8px; box-shadow: 0 1px 2px rgba(16, 24, 20, .04); }
+.objective-track-head { display: flex; align-items: center; justify-content: space-between; gap: 14px; flex-wrap: wrap; padding: 16px 22px 10px; }
+.objective-track-head h2 { margin: 0; font-size: 19px; font-weight: 700; letter-spacing: -.01em; color: #111a16; }
+.objective-track-head p { margin: 4px 0 0; color: #7b8983; font-size: 13px; }
+.objective-track-percent { min-width: 54px; text-align: center; padding: 4px 12px; border-radius: 999px; background: #e7f4ee; color: #0a7a52; font-size: 13px; font-weight: 700; }
+.objective-track-bar { height: 6px; margin: 0 22px 8px; border-radius: 999px; background: #eef2f0; overflow: hidden; }
+.objective-track-bar span { display: block; height: 100%; border-radius: inherit; background: linear-gradient(90deg, #11a06b, #0a7a52); transition: width .35s ease; }
+.objective-check-list { list-style: none; margin: 0; padding: 0; }
+.objective-check-list > li { border-top: 1px solid #f0f3f1; }
+.objective-check-list > li:first-child { border-top: 0; }
+.objective-check { all: unset; box-sizing: border-box; display: flex; align-items: flex-start; gap: 14px; width: 100%; padding: 13px 22px; cursor: pointer; }
+.objective-check[aria-disabled="true"] { cursor: default; }
+.objective-check:not([aria-disabled="true"]):hover { background: #f8faf9; }
+.objective-check:focus-visible { outline: 2px solid #0a7a52; outline-offset: -2px; }
+.objective-check-box { flex: 0 0 auto; display: grid; place-items: center; width: 24px; height: 24px; margin-top: 1px; border-radius: 50%; border: 2px solid #c3cdc8; color: transparent; transition: background .15s, border-color .15s, color .15s, transform .15s; }
+.objective-check[aria-checked="true"] .objective-check-box { background: #0a7a52; border-color: #0a7a52; color: #fff; }
+.objective-check:not([aria-disabled="true"]):active .objective-check-box { transform: scale(.88); }
+.objective-check-copy { display: grid; gap: 2px; min-width: 0; }
+.objective-check-copy b { font-size: 14.5px; font-weight: 600; color: #17211c; line-height: 1.35; overflow-wrap: anywhere; }
+.objective-check[aria-checked="true"] .objective-check-copy b { color: #7b8983; text-decoration: line-through; text-decoration-color: #b8c3be; }
+.objective-check-copy small { color: #8a9892; font-size: 12px; }
+.objective-track-empty { padding: 10px 22px 16px; color: #7b8983; font-size: 13.5px; }
+
+.objective-updates { background: #fff; border: 1px solid #e8ece9; border-radius: 22px; padding: 6px 0 10px; box-shadow: 0 1px 2px rgba(16, 24, 20, .04); }
+.objective-update-form { display: grid; gap: 10px; padding: 4px 22px 14px; }
+.objective-update-form textarea { width: 100%; box-sizing: border-box; min-height: 74px; resize: vertical; padding: 12px 14px; border-radius: 14px; border: 1px solid #dfe6e2; background: #fafcfb; font: inherit; font-size: 14px; color: #17211c; }
+.objective-update-form textarea:focus { outline: 2px solid #0a7a52; outline-offset: 1px; background: #fff; }
+.objective-update-form .objective-update-actions { display: flex; align-items: center; justify-content: space-between; gap: 12px; }
+.objective-update-form small { color: #8a9892; font-size: 12px; }
+.objective-update-list { list-style: none; margin: 0; padding: 0; }
+.objective-update-list > li { display: flex; gap: 12px; padding: 14px 22px; border-top: 1px solid #f0f3f1; }
+.objective-update-copy { display: grid; gap: 3px; min-width: 0; flex: 1; }
+.objective-update-copy header { display: flex; align-items: baseline; gap: 8px; flex-wrap: wrap; }
+.objective-update-copy header b { font-size: 14px; font-weight: 700; color: #17211c; }
+.objective-update-copy header small { color: #8a9892; font-size: 12px; }
+.objective-update-copy header em { font-style: normal; padding: 1px 8px; border-radius: 999px; background: #e7f4ee; color: #0a7a52; font-size: 11.5px; font-weight: 700; }
+.objective-update-copy p { margin: 0; color: #33413a; font-size: 14px; line-height: 1.5; white-space: pre-wrap; overflow-wrap: anywhere; }
+
+/* Create / edit form */
+.objective-assign-picker { display: grid; gap: 8px; }
+.objective-assign-picker .objective-assign-list { display: grid; grid-template-columns: minmax(0, 1fr); grid-auto-rows: max-content; align-content: start; gap: 6px; max-height: 232px; overflow-y: auto; overflow-x: hidden; padding: 2px; }
+.objective-assign-picker .objective-assign-list button { all: unset; box-sizing: border-box; display: flex !important; flex-direction: row !important; align-items: center; width: 100%; min-width: 0; gap: 10px; padding: 8px 12px; border-radius: 14px; border: 1px solid #e3e9e6; background: #fff; cursor: pointer; }
+.objective-assign-picker .objective-assign-list button:hover { background: #f8faf9; }
+.objective-assign-picker .objective-assign-list button.selected { border-color: #0a7a52; background: #f0f8f4; }
+.objective-assign-picker .objective-assign-list button:focus-visible { outline: 2px solid #0a7a52; outline-offset: 1px; }
+.objective-assign-picker .objective-assign-list button > span { display: grid; gap: 1px; flex: 1; min-width: 0; }
+.objective-assign-picker .objective-assign-list b { font-size: 13.5px; font-weight: 600; color: #17211c; }
+.objective-assign-picker .objective-assign-list small { color: #7b8983; font-size: 12px; }
+.objective-assign-picker .objective-assign-list .tag { flex: 0 0 auto; white-space: nowrap; font-style: normal; padding: 2px 9px; border-radius: 999px; background: #eef4f1; color: #2c5a45; font-size: 11px; font-weight: 700; }
+.objective-checklist-editor { display: grid; gap: 8px; }
+.objective-checklist-editor ol { list-style: none; margin: 0; padding: 0; display: grid; gap: 6px; }
+.objective-checklist-editor li { display: flex; align-items: center; gap: 8px; padding: 6px 6px 6px 12px; border-radius: 12px; background: #f6f8f7; font-size: 13.5px; color: #17211c; }
+.objective-checklist-editor li span { flex: 1; min-width: 0; overflow-wrap: anywhere; }
+.objective-checklist-editor li button { all: unset; display: grid; place-items: center; width: 28px; height: 28px; border-radius: 50%; cursor: pointer; color: #7b8983; }
+.objective-checklist-editor li button:hover { background: #e8ece9; color: #b3261e; }
+.objective-checklist-add { display: flex; gap: 8px; }
+.objective-checklist-add input { flex: 1; min-width: 0; }
+@media (max-width: 560px) {
+  .objective-track-head, .objective-update-list > li, .objective-check { padding-left: 16px; padding-right: 16px; }
+  .objective-track-bar { margin-left: 16px; margin-right: 16px; }
+  .objective-update-form { padding-left: 16px; padding-right: 16px; }
+}
+@media (prefers-color-scheme: dark) {
+  .objective-track, .objective-updates { background: #141c18; border-color: #26322c; }
+  .objective-track-head h2, .objective-check-copy b, .objective-update-copy header b, .objective-assign-list b, .objective-checklist-editor li { color: #e8efeb; }
+  .objective-handed-person { background: #1d2822; color: #dbe6e0; }
+  .objective-check-list > li, .objective-update-list > li { border-color: #212d27; }
+  .objective-update-form textarea { background: #101714; border-color: #2a3731; color: #e8efeb; }
+  .objective-update-copy p { color: #c4d1ca; }
+  .objective-assign-list button { background: #141c18; border-color: #2a3731; }
+  .objective-checklist-editor li { background: #1a231f; }
+}
+
+.objective-assign-picker .objective-assign-list button > svg { flex: 0 0 auto; color: #0a7a52; }
