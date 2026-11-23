@@ -1,5 +1,5 @@
 /* Weekly objectives handed to people: who has it, the checklist they tick off, and their progress notes. */
-.objective-handed { margin-top: 18px; display: grid; gap: 10px; }
+.objective-handed { margin: 18px 36px 0; display: grid; gap: 10px; }
 .objective-handed-head { display: flex; align-items: baseline; justify-content: space-between; gap: 12px; }
 .objective-handed-people { display: flex; flex-wrap: wrap; gap: 8px; }
 .objective-handed-person { display: inline-flex; align-items: center; gap: 8px; padding: 5px 12px 5px 5px; border-radius: 999px; background: #f1f4f2; font-size: 13px; font-weight: 600; color: #26342d; }

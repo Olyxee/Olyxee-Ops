@@ -1,7 +1,6 @@
 import express from "express";
 import crypto from "node:crypto";
 import pg from "pg";
-import multer from "multer";
 import session from "express-session";
 import connectPgSimple from "connect-pg-simple";
 import bcrypt from "bcryptjs";
@@ -33,7 +32,8 @@ import { registerOrgRoutes } from "./server/services/org/routes.mjs";
 import { createDirectorySync } from "./server/services/org/sync.mjs";
 import { fromPgPool, getChart } from "./server/services/org/store.mjs";
 import { buildFunctionsView } from "./server/services/org/functions-view.mjs";
-import { applyProgress, mergeObjectiveProgress, ProgressError } from "./shared/objective-progress.mjs";
+import { applyProgress, canOpenObjectiveAsset, mergeObjectiveProgress, ProgressError } from "./shared/objective-progress.mjs";
+import { checkUpload, createReceiveUpload, readStoredAsset, storeAsset } from "./server/services/assets/assets.mjs";
 import { assignableByLeader, leadsTeamOnProject, objectiveOwnersFor, peopleLedBy, validTeamIds } from "./shared/project-teams.mjs";
 import { registerPersonalCalendarRoutes } from "./server/services/personal-calendar/routes.mjs";
 import { createPeopleLoader } from "./server/services/org/people-source.mjs";
@@ -79,15 +79,7 @@ const appPool = opsConnectionString
       connectionTimeoutMillis: 10_000,
     })
   : null;
-const upload = multer({
-  storage: multer.memoryStorage(),
-  // Vercel rejects request bodies over 4.5 MB before they reach this code, so stay safely under that and answer clearly.
-  limits: { fileSize: 4 * 1024 * 1024 },
-  fileFilter: (_request, file, callback) => {
-    const allowed = file.mimetype.startsWith("image/") || ["application/pdf", "text/plain", "application/zip", "application/x-zip-compressed"].includes(file.mimetype);
-    callback(allowed ? null : new Error("Unsupported file type."), allowed);
-  },
-});
+const receiveUpload = createReceiveUpload();
 const stateKeys = new Set(["tasks", "projects", "audit", "notices", "objectives", "staff-statuses", "departments"]);
 const loginAttempts = new Map();
 const dummyPasswordHash = await bcrypt.hash(crypto.randomUUID(), 12);
@@ -165,6 +157,9 @@ const requireAuth = async (request, response, next) => {
   return next();
 };
 
+// Employees are numbered from their account (OLX-EMP-0017 for account-17); interns keep the number they were registered with.
+const employeeNumberOf = (accountId) => `OLX-EMP-${String(accountId).padStart(4, "0")}`;
+
 async function resolveExternalPerson(email) {
   if (!peoplePool) return null;
   const result = await peoplePool.query(`
@@ -176,7 +171,8 @@ async function resolveExternalPerson(email) {
         'Employee' AS employment_type,
         CASE WHEN manage_interns OR manage_projects THEN 'Manager' ELSE 'Member' END AS access_role,
         coalesce(nullif(trim(department), ''), 'Unassigned') AS department,
-        active
+        active,
+        'OLX-EMP-' || lpad(id::text, 4, '0') AS person_number
       FROM public.workspace_accounts
       WHERE lower(email) = lower($1)
       UNION ALL
@@ -187,7 +183,8 @@ async function resolveExternalPerson(email) {
         'Intern',
         'Member',
         coalesce(nullif(trim(department), ''), 'Unassigned'),
-        lower(coalesce(employment_status, '')) = 'active'
+        lower(coalesce(employment_status, '')) = 'active',
+        intern_number
       FROM public.interns
       WHERE lower(email) = lower($1) AND archived_at IS NULL
     ) person
@@ -327,6 +324,7 @@ app.get("/api/me", requireAuth, requireAccount, async (request, response) => {
   return response.json({
     id: person?.external_id || `account-${account.id}`,
     position: orgRecord?.title && orgRecord.title !== "Title not set" ? orgRecord.title : undefined,
+    employeeNumber: person?.person_number || undefined,
     name: profile.displayName || person?.name || account.display_name || account.email,
     email: account.email,
     employmentType: (orgEnabled() && orgDb && person?.external_id
@@ -492,6 +490,7 @@ app.get("/api/people", requireAuth, requireAccount, async (request, response) =>
           position,
           department,
           employment_status,
+          intern_number,
           supervisor_name,
           supervisor_email,
           supervisor_account_id
@@ -543,6 +542,7 @@ app.get("/api/people", requireAuth, requireAccount, async (request, response) =>
       const opsProfile = opsAccount?.profile_data || {};
       return {
         id: `account-${account.id}`,
+        employeeNumber: employeeNumberOf(account.id),
         name: opsProfile.displayName || account.display_name || account.email,
         email: account.email,
         employmentType: "Employee",
@@ -579,6 +579,7 @@ app.get("/api/people", requireAuth, requireAccount, async (request, response) =>
       const resolvedSupervisor = accountResult.rows.find((account) => `account-${account.id}` === reportsTo);
       return {
         id: `intern-${intern.id}`,
+        employeeNumber: intern.intern_number || undefined,
         name: opsProfile.displayName || intern.full_name,
         email: intern.email || "",
         employmentType: "Intern",
@@ -3072,58 +3073,27 @@ app.post("/api/objectives/:id/progress", requireAuth, requireAccount, async (req
   }
 });
 
-// Uploaded files are kept in the Ops database (one row of bytes per asset). The object storage this code first used only
-// exists on Replit, so on any other host (Vercel) every upload failed. Older assets, if any, are still read from it.
-let assetDataReady = null;
-const ensureAssetData = () => (assetDataReady ??= appPool.query(`
-  CREATE TABLE IF NOT EXISTS public.app_asset_data (
-    asset_id uuid PRIMARY KEY REFERENCES public.app_assets(id) ON DELETE CASCADE,
-    data bytea NOT NULL
-  )`).catch((error) => { assetDataReady = null; throw error; }));
-
-const receiveUpload = (request, response, next) => {
-  upload.single("file")(request, response, (error) => {
-    if (!error) return next();
-    if (error.code === "LIMIT_FILE_SIZE") return response.status(413).json({ error: "That file is too large. Uploads can be up to 4 MB, so zip it, compress it or split it." });
-    return response.status(400).json({ error: error.message || "The file could not be uploaded." });
-  });
-};
-
 app.post("/api/assets", requireAuth, requireAccount, receiveUpload, async (request, response) => {
   try {
-  if (!request.file) return response.status(400).json({ error: "A file is required." });
-  const kind = String(request.body.kind || "");
-  if (!["profile", "project_logo", "document", "image"].includes(kind)) return response.status(400).json({ error: "Invalid asset kind." });
-  if (/zip/.test(request.file.mimetype) && request.file.buffer.subarray(0, 2).toString("latin1") !== "PK") {
-    return response.status(400).json({ error: "That file is not a valid zip archive." });
-  }
-  await ensureAssetData();
-  const externalPerson = await resolveExternalPerson(request.appAccount.email);
-  const client = await appPool.connect();
-  let assetId;
-  try {
-    await client.query("BEGIN");
-    const inserted = await client.query(`
-      INSERT INTO public.app_assets (owner_user_id, external_person_id, asset_kind, storage_path, original_filename, mime_type, byte_size)
-      VALUES ($1, $2, $3, $4, $5, $6, $7)
-      RETURNING id
-    `, [request.appAccount.id, externalPerson?.external_id || null, kind, `db:${crypto.randomUUID()}`, request.file.originalname, request.file.mimetype, request.file.size]);
-    assetId = inserted.rows[0].id;
-    await client.query("INSERT INTO public.app_asset_data (asset_id, data) VALUES ($1, $2)", [assetId, request.file.buffer]);
-    await client.query("COMMIT");
-  } catch (error) {
-    await client.query("ROLLBACK").catch(() => {});
-    throw error;
-  } finally {
-    client.release();
-  }
-  const result = { rows: [{ id: assetId }] };
-  return response.status(201).json({ id: result.rows[0].id, url: `/api/assets/${result.rows[0].id}` });
+    const problem = checkUpload(request.file, String(request.body.kind || ""));
+    if (problem) return response.status(400).json({ error: problem });
+    const externalPerson = await resolveExternalPerson(request.appAccount.email);
+    const id = await storeAsset(orgDb, {
+      ownerUserId: request.appAccount.id,
+      externalPersonId: externalPerson?.external_id || null,
+      kind: String(request.body.kind),
+      filename: request.file.originalname,
+      mimetype: request.file.mimetype,
+      buffer: request.file.buffer,
+      size: request.file.size,
+    });
+    return response.status(201).json({ id, url: `/api/assets/${id}` });
   } catch (error) {
     console.error("Asset upload failed:", error instanceof Error ? error.message : "Unknown error");
     return response.status(503).json({ error: "The file could not be saved. Please try again." });
   }
 });
+
 
 app.get("/api/assets/:id", requireAuth, requireAccount, async (request, response) => {
   const result = await appPool.query(`
@@ -3147,10 +3117,7 @@ app.get("/api/assets/:id", requireAuth, requireAccount, async (request, response
     if (!authorized) {
         const objectiveResult = await appPool.query("SELECT state_value FROM workspace_state WHERE state_key = 'objectives'");
         const objectives = Array.isArray(objectiveResult.rows[0]?.state_value) ? objectiveResult.rows[0].state_value : [];
-        authorized = objectives.some((objective) => (
-          (objective.managerId === identity.externalId || (objective.assigneeIds || []).includes(identity.externalId))
-          && (objective.resources || []).some((resource) => resource.url === `/api/assets/${asset.id}`)
-        ));
+        authorized = canOpenObjectiveAsset(objectives, identity.externalId, `/api/assets/${asset.id}`);
       }
       if (!authorized) {
       const projectResult = await appPool.query("SELECT state_value FROM workspace_state WHERE state_key = 'projects'");
@@ -3166,9 +3133,8 @@ app.get("/api/assets/:id", requireAuth, requireAccount, async (request, response
   response.set("Cache-Control", "private, max-age=3600");
   response.set("Content-Disposition", `inline; filename="${asset.original_filename.replace(/"/g, "")}"`);
   try {
-    await ensureAssetData();
-    const stored = await appPool.query("SELECT data FROM public.app_asset_data WHERE asset_id = $1", [asset.id]);
-    if (stored.rows[0]) return response.send(stored.rows[0].data);
+    const stored = await readStoredAsset(orgDb, asset.id);
+    if (stored) return response.send(stored);
     const objectStorage = new ObjectStorageClient();
     return objectStorage.downloadAsStream(asset.storage_path).pipe(response);
   } catch (error) {

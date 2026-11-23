@@ -157,3 +157,11 @@ export function parseChecklistLines(value, existing = []) {
   }
   return steps;
 }
+
+/** A file attached to a weekly objective opens for the objective's owner and for the people it was handed to. */
+export function canOpenObjectiveAsset(objectives, personRef, assetUrl) {
+  return (Array.isArray(objectives) ? objectives : []).some((objective) => (
+    (objective.managerId === personRef || (objective.assigneeIds || []).includes(personRef))
+    && (objective.resources || []).some((resource) => resource.url === assetUrl)
+  ));
+}
