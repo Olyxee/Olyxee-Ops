@@ -81,3 +81,14 @@
 }
 
 .objective-assign-picker .objective-assign-list button > svg { flex: 0 0 auto; color: #0a7a52; }
+
+.objective-files-editor { display: grid; gap: 8px; }
+.objective-files-editor ul { list-style: none; margin: 0; padding: 0; display: grid; gap: 6px; }
+.objective-files-editor li { display: flex; align-items: center; gap: 10px; padding: 6px 6px 6px 12px; border-radius: 12px; background: #f6f8f7; font-size: 13.5px; color: #17211c; }
+.objective-files-editor li svg { flex: 0 0 auto; color: #5d6c65; }
+.objective-files-editor li span { flex: 1; min-width: 0; overflow-wrap: anywhere; }
+.objective-files-editor li button { all: unset; display: grid; place-items: center; width: 28px; height: 28px; border-radius: 50%; cursor: pointer; color: #7b8983; }
+.objective-files-editor li button:hover { background: #e8ece9; color: #b3261e; }
+.objective-files-add { justify-self: start; display: inline-flex; align-items: center; gap: 8px; cursor: pointer; }
+.objective-files-add.disabled { opacity: .6; cursor: default; }
+@media (prefers-color-scheme: dark) { .objective-files-editor li { background: #1a231f; color: #e8efeb; } }
