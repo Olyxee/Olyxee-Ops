@@ -134,3 +134,26 @@ export function mergeRemoteProgress(local, remote) {
   });
   return changed ? next : local;
 }
+
+/**
+ * Turn pasted or typed text into checklist steps: one step per line, with bullets, numbers and checkbox marks
+ * ("- ", "* ", "1. ", "1) ", "[ ] ", "[x] ") removed, blank lines and "Heading:" lines skipped, repeats dropped.
+ * `existing` are texts already on the list; they are not added twice.
+ */
+export function parseChecklistLines(value, existing = []) {
+  const seen = new Set(existing.map((item) => String(item).trim().toLowerCase()));
+  const marker = /^\s*(?:[-*\u2022\u2013\u2014\u25AA\u25E6\u25CF>]|\d{1,3}[.)]|\[[ xX]?\]|\([a-zA-Z0-9]\))\s+/;
+  const steps = [];
+  for (const raw of String(value ?? "").split(/\r?\n|\u2028/)) {
+    let line = raw;
+    for (let i = 0; i < 3 && marker.test(line); i++) line = line.replace(marker, "");
+    line = line.replace(/\s+/g, " ").trim();
+    if (!line || /:$/.test(line) || /^[-_=*\s]+$/.test(line)) continue;
+    line = line.slice(0, 200);
+    const key = line.toLowerCase();
+    if (seen.has(key)) continue;
+    seen.add(key);
+    steps.push(line);
+  }
+  return steps;
+}

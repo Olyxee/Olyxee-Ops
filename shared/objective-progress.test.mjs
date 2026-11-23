@@ -1,6 +1,6 @@
 import test from "node:test";
 import assert from "node:assert/strict";
-import { applyProgress, cleanAssignees, cleanChecklist, mergeObjectiveProgress, mergeRemoteProgress, progressPercent, ProgressError } from "./objective-progress.mjs";
+import { applyProgress, cleanAssignees, cleanChecklist, mergeObjectiveProgress, mergeRemoteProgress, parseChecklistLines, progressPercent, ProgressError } from "./objective-progress.mjs";
 
 const base = () => ({ id: "WO-01", title: "Ship", status: "Not started", checklist: cleanChecklist([{ text: "Draft" }, { text: "Review" }, { text: "Send" }]) });
 const actor = { ref: "intern-31", name: "Muhammad" };
@@ -101,4 +101,35 @@ test("the browser picks up other people's ticks and notes, and keeps everything 
   assert.equal(merged[0].updates.length, 1);
   assert.equal(merged[0].status, "In progress");
   assert.equal(mergeRemoteProgress(merged, [server]), merged, "nothing new returns the same list");
+});
+
+test("pasted lines become one step each, with bullets, numbers and checkbox marks removed", () => {
+  const pasted = [
+    "Steps:",
+    "- Draft the outline",
+    "* Collect the data",
+    "1. Build the first version",
+    "2) Review with the team",
+    "[ ] Send to the client",
+    "- [x] Archive the files",
+    "",
+    "   ",
+    "• Final check   with   spaces",
+    "-----",
+  ].join("\r\n");
+  assert.deepEqual(parseChecklistLines(pasted), [
+    "Draft the outline", "Collect the data", "Build the first version", "Review with the team",
+    "Send to the client", "Archive the files", "Final check with spaces",
+  ]);
+});
+
+test("steps already on the list, and repeats in the paste, are not added twice", () => {
+  assert.deepEqual(parseChecklistLines("A\na\nB\nb\nC", ["b"]), ["A", "C"]);
+});
+
+test("a single line gives one step, nothing gives none, and long lines are shortened", () => {
+  assert.deepEqual(parseChecklistLines("Just one thing"), ["Just one thing"]);
+  assert.deepEqual(parseChecklistLines("   "), []);
+  assert.deepEqual(parseChecklistLines(undefined), []);
+  assert.equal(parseChecklistLines("x".repeat(500))[0].length, 200);
 });

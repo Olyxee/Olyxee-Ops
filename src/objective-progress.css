@@ -61,7 +61,9 @@
 .objective-checklist-editor li button { all: unset; display: grid; place-items: center; width: 28px; height: 28px; border-radius: 50%; cursor: pointer; color: #7b8983; }
 .objective-checklist-editor li button:hover { background: #e8ece9; color: #b3261e; }
 .objective-checklist-add { display: flex; gap: 8px; }
-.objective-checklist-add input { flex: 1; min-width: 0; }
+.objective-checklist-add textarea { flex: 1; min-width: 0; resize: vertical; }
+.objective-checklist-add { align-items: flex-start; }
+.objective-checklist-from-description { justify-self: start; }
 @media (max-width: 560px) {
   .objective-track-head, .objective-update-list > li, .objective-check { padding-left: 16px; padding-right: 16px; }
   .objective-track-bar { margin-left: 16px; margin-right: 16px; }
