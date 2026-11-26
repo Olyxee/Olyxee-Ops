@@ -71,6 +71,8 @@ export function mergeObjectiveProgress(current, incoming) {
       });
     }
     if (old?.updates) next.updates = old.updates; else delete next.updates;
+    // A tick or note moves an objective on from "Not started"; an older copy must not move it back.
+    if (next.status === "Not started" && old?.status && old.status !== "Not started") next.status = old.status;
     return next;
   });
 }
@@ -165,3 +167,43 @@ export function canOpenObjectiveAsset(objectives, personRef, assetUrl) {
     && (objective.resources || []).some((resource) => resource.url === assetUrl)
   ));
 }
+
+/**
+ * Objective ids must be unique: everything (ticks, edits, permissions) finds an objective by its id. Earlier versions
+ * numbered new objectives from the length of the list, so two could share an id. The first keeps it; later ones get a
+ * fresh number. The same list always gives the same result, and an already unique list is returned unchanged.
+ */
+export function uniqueObjectiveIds(list) {
+  if (!Array.isArray(list)) return list;
+  let highest = list.reduce((max, objective) => Math.max(max, Number(/^WO-(\d+)$/.exec(objective?.id || "")?.[1] || 0)), 0);
+  const seen = new Set();
+  let changed = false;
+  const next = list.map((objective) => {
+    if (objective?.id && !seen.has(objective.id)) { seen.add(objective.id); return objective; }
+    changed = true;
+    let id;
+    do { highest += 1; id = `WO-${String(highest).padStart(2, "0")}`; } while (seen.has(id) || list.some((item) => item?.id === id));
+    seen.add(id);
+    return { ...objective, id };
+  });
+  return changed ? next : list;
+}
+
+/**
+ * What a manager's save may change. Objectives they do not own always stay exactly as stored (their copy may simply be
+ * old, for instance after someone ticked a step), and ones created since they loaded the page are kept.
+ */
+export function keepOthersObjectives(stored, incoming, owners) {
+  const storedList = Array.isArray(stored) ? stored : [];
+  const byId = new Map(storedList.map((objective) => [objective.id, objective]));
+  const sent = new Set(incoming.map((objective) => objective.id));
+  const kept = incoming.map((objective) => {
+    const before = byId.get(objective.id);
+    return before && !owners.has(before.managerId) ? before : objective;
+  });
+  return [...kept, ...storedList.filter((objective) => !sent.has(objective.id) && !owners.has(objective.managerId))];
+}
+
+/** Who may tick steps and post updates. */
+export const canTrackObjective = (objective, personRef) =>
+  (objective?.assigneeIds || []).includes(personRef) || objective?.managerId === personRef || objective?.teamLeadId === personRef;

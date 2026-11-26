@@ -32,7 +32,7 @@ import { registerOrgRoutes } from "./server/services/org/routes.mjs";
 import { createDirectorySync } from "./server/services/org/sync.mjs";
 import { fromPgPool, getChart } from "./server/services/org/store.mjs";
 import { buildFunctionsView } from "./server/services/org/functions-view.mjs";
-import { applyProgress, canOpenObjectiveAsset, mergeObjectiveProgress, ProgressError } from "./shared/objective-progress.mjs";
+import { applyProgress, canOpenObjectiveAsset, canTrackObjective, keepOthersObjectives, mergeObjectiveProgress, ProgressError, uniqueObjectiveIds } from "./shared/objective-progress.mjs";
 import { checkUpload, createReceiveUpload, readStoredAsset, storeAsset } from "./server/services/assets/assets.mjs";
 import { assignableByLeader, leadsTeamOnProject, objectiveOwnersFor, peopleLedBy, validTeamIds } from "./shared/project-teams.mjs";
 import { registerPersonalCalendarRoutes } from "./server/services/personal-calendar/routes.mjs";
@@ -2565,6 +2565,8 @@ app.all("/api/email/process-scheduled", async (request, response) => {
 
 app.get("/api/state/:key", requireAuth, requireAccount, async (request, response) => {
   if (!stateKeys.has(request.params.key)) return response.status(404).json({ error: "Unknown state collection." });
+  // never write from the read-only developer preview
+  if (request.params.key === "objectives" && isProduction) await repairObjectiveIds();
   const result = await appPool.query("SELECT state_value FROM workspace_state WHERE state_key = $1", [request.params.key]);
   if (!result.rows[0]) return response.status(404).json({ error: "State collection has not been initialized." });
   let value = result.rows[0].state_value;
@@ -2618,8 +2620,9 @@ app.put("/api/state/:key", requireAuth, requireAccount, async (request, response
     }
   }
   if (request.params.key === "objectives" && Array.isArray(request.body.value) && appRole !== "Member") {
+    await repairObjectiveIds();
     const saved = await appPool.query("SELECT state_value FROM workspace_state WHERE state_key = 'objectives'");
-    request.body.value = mergeObjectiveProgress(saved.rows[0]?.state_value, request.body.value);
+    request.body.value = mergeObjectiveProgress(saved.rows[0]?.state_value, uniqueObjectiveIds(request.body.value));
   }
   if (["Manager", "Member"].includes(appRole) && request.params.key === "staff-statuses") {
     if (!Array.isArray(request.body.value)) {
@@ -2671,18 +2674,14 @@ app.put("/api/state/:key", requireAuth, requireAccount, async (request, response
     const current = await appPool.query("SELECT state_value FROM workspace_state WHERE state_key = 'objectives'");
     const currentObjectives = Array.isArray(current.rows[0]?.state_value) ? current.rows[0].state_value : [];
     const currentById = new Map(currentObjectives.map((objective) => [objective.id, objective]));
-    const incomingById = new Map(request.body.value.map((objective) => [objective.id, objective]));
-    const changedOtherManagerObjective = currentObjectives.some((objective) =>
-      !owners.has(objective.managerId)
-      && JSON.stringify(incomingById.get(objective.id)) !== JSON.stringify(objective)
-    );
+    request.body.value = keepOthersObjectives(currentObjectives, request.body.value, owners);
     const invalidNewObjective = request.body.value.some((objective) =>
       !currentById.has(objective.id) && !owners.has(objective.managerId)
     );
     const invalidReassignment = request.body.value.some((objective) =>
       owners.has(currentById.get(objective.id)?.managerId) && !owners.has(objective.managerId)
     );
-    if (changedOtherManagerObjective || invalidNewObjective || invalidReassignment) {
+    if (invalidNewObjective || invalidReassignment) {
       return response.status(403).json({ error: "Managers can create and update only their own weekly objectives." });
     }
     {
@@ -3013,6 +3012,25 @@ app.post("/api/projects/:id/resources", requireAuth, requireAccount, async (requ
   return response.status(201).json({ resource });
 });
 
+// Objectives saved with a shared id are repaired the first time they are touched (see uniqueObjectiveIds).
+async function repairObjectiveIds() {
+  const client = await appPool.connect();
+  try {
+    await client.query("BEGIN");
+    await client.query("SELECT pg_advisory_xact_lock(hashtext('workspace_state:objectives'))");
+    const row = await client.query("SELECT state_value FROM workspace_state WHERE state_key = 'objectives' FOR UPDATE");
+    const list = row.rows[0]?.state_value;
+    const fixed = uniqueObjectiveIds(list);
+    if (fixed !== list) await client.query("UPDATE workspace_state SET state_value = $1::jsonb, updated_at = now() WHERE state_key = 'objectives'", [JSON.stringify(fixed)]);
+    await client.query("COMMIT");
+  } catch (error) {
+    await client.query("ROLLBACK").catch(() => {});
+    console.error("Objective id repair failed:", error instanceof Error ? error.message : "Unknown error");
+  } finally {
+    client.release();
+  }
+}
+
 // In-app notices for people (stored with the other workspace notices).
 async function pushNotices(client, userIds, title, body, updatedBy) {
   const targets = [...new Set(userIds.filter(Boolean))];
@@ -3036,6 +3054,7 @@ app.post("/api/objectives/:id/progress", requireAuth, requireAccount, async (req
   if (!appPool) return response.status(503).json({ error: "The database is not configured." });
   const person = await resolveExternalPerson(request.appAccount.email);
   const ref = person?.external_id || `account-${request.appAccount.id}`;
+  await repairObjectiveIds();
   const client = await appPool.connect();
   try {
     await client.query("BEGIN");
@@ -3045,7 +3064,7 @@ app.post("/api/objectives/:id/progress", requireAuth, requireAccount, async (req
     const index = list.findIndex((objective) => objective.id === request.params.id);
     if (index < 0) { await client.query("ROLLBACK"); return response.status(404).json({ error: "Objective not found." }); }
     const objective = list[index];
-    const allowed = (objective.assigneeIds || []).includes(ref) || objective.managerId === ref || ["Superadmin", "Admin"].includes(request.appAccount.app_role);
+    const allowed = canTrackObjective(objective, ref) || ["Superadmin", "Admin"].includes(request.appAccount.app_role);
     if (!allowed) { await client.query("ROLLBACK"); return response.status(403).json({ error: "This objective was not handed to you." }); }
     const next = applyProgress(objective, request.body || {}, { ref, name: request.appAccount.display_name || person?.name || request.appAccount.email });
     list[index] = next;

@@ -1,6 +1,6 @@
 import test from "node:test";
 import assert from "node:assert/strict";
-import { applyProgress, cleanAssignees, cleanChecklist, mergeObjectiveProgress, mergeRemoteProgress, parseChecklistLines, progressPercent, ProgressError } from "./objective-progress.mjs";
+import { applyProgress, cleanAssignees, cleanChecklist, canTrackObjective, keepOthersObjectives, mergeObjectiveProgress, mergeRemoteProgress, parseChecklistLines, progressPercent, ProgressError, uniqueObjectiveIds } from "./objective-progress.mjs";
 
 const base = () => ({ id: "WO-01", title: "Ship", status: "Not started", checklist: cleanChecklist([{ text: "Draft" }, { text: "Review" }, { text: "Send" }]) });
 const actor = { ref: "intern-31", name: "Muhammad" };
@@ -132,4 +132,45 @@ test("a single line gives one step, nothing gives none, and long lines are short
   assert.deepEqual(parseChecklistLines("   "), []);
   assert.deepEqual(parseChecklistLines(undefined), []);
   assert.equal(parseChecklistLines("x".repeat(500))[0].length, 200);
+});
+
+test("objectives that share an id are given their own, the first keeps it", () => {
+  const list = [{ id: "WO-05", title: "Manager's" }, { id: "WO-04", title: "Four" }, { id: "WO-05", title: "CEO's" }, { id: "WO-06", title: "Six" }, { id: "WO-06", title: "Six again" }];
+  const fixed = uniqueObjectiveIds(list);
+  assert.deepEqual(fixed.map((item) => item.id), ["WO-05", "WO-04", "WO-07", "WO-06", "WO-08"]);
+  assert.deepEqual(fixed.map((item) => item.title), list.map((item) => item.title));
+  assert.deepEqual(uniqueObjectiveIds(list), fixed, "same input, same result");
+  assert.equal(uniqueObjectiveIds(fixed), fixed, "a clean list is left alone");
+});
+
+test("after the ids are repaired, ticking reaches the right objective", () => {
+  const list = uniqueObjectiveIds([
+    { id: "WO-05", managerId: "account-3", status: "Not started" },
+    { id: "WO-05", managerId: "account-17", assigneeIds: ["intern-35"], status: "Not started", checklist: cleanChecklist([{ text: "Call" }]) },
+  ]);
+  const mine = list.find((item) => canTrackObjective(item, "intern-35"));
+  assert.equal(mine.id, "WO-06");
+  assert.equal(applyProgress(mine, { op: "toggle", itemId: mine.checklist[0].id, done: true }, actor).checklist[0].done, true);
+});
+
+test("a manager saving an old copy cannot disturb or drop objectives that are not theirs", () => {
+  const stored = [
+    { id: "A", managerId: "account-3", title: "Mine", status: "Not started" },
+    { id: "B", managerId: "account-17", title: "Theirs", status: "In progress" },
+    { id: "C", managerId: "account-17", title: "Added later", status: "Not started" },
+  ];
+  const incoming = [{ id: "A", managerId: "account-3", title: "Mine, edited", status: "In progress" }, { id: "B", managerId: "account-17", title: "Theirs", status: "Not started" }];
+  const result = keepOthersObjectives(stored, incoming, new Set(["account-3"]));
+  assert.deepEqual(result.map((item) => [item.id, item.title, item.status]), [["A", "Mine, edited", "In progress"], ["B", "Theirs", "In progress"], ["C", "Added later", "Not started"]]);
+});
+
+test("an older copy never moves an objective back to not started", () => {
+  const server = applyProgress(base(), { op: "note", text: "Started" }, actor);
+  const [merged] = mergeObjectiveProgress([server], [base()]);
+  assert.equal(merged.status, "In progress");
+});
+
+test("the owner, the team lead and the people it was handed to can track progress", () => {
+  const objective = { managerId: "account-1", teamLeadId: "account-3", assigneeIds: ["intern-4"] };
+  assert.deepEqual(["account-1", "account-3", "intern-4", "intern-9"].map((ref) => canTrackObjective(objective, ref)), [true, true, true, false]);
 });
