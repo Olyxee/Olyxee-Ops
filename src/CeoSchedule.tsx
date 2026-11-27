@@ -7,9 +7,10 @@ import "./ceo-schedule.css";
    both cards, so adding, editing, completing or deleting an event changes the calendar and the agenda together.
    Data is private to the signed-in account (enforced by the server). */
 
-export type CeoEvent = { id: string; kind: string; title: string; date: string; startTime: string | null; endTime: string | null; location: string; detail: string; reminderMinutes: number | null; completed: boolean; completedAt: string | null };
+type Standup = { weekday: number; time: string; enabled: boolean };
+export type CeoEvent = { id: string; kind: string; title: string; date: string; startTime: string | null; endTime: string | null; location: string; detail: string; reminderMinutes: number | null; completed: boolean; completedAt: string | null ; recurring?: boolean ; series?: string };
 type Draft = { kind: string; title: string; date: string; allDay: boolean; startTime: string; endTime: string; location: string; detail: string; reminder: string };
-type ModalState = null | { mode: "create"; date: string } | { mode: "view" | "edit"; event: CeoEvent } | { mode: "agenda" };
+type ModalState = null | { mode: "create"; date: string } | { mode: "view" | "edit"; event: CeoEvent } | { mode: "agenda" } | { mode: "standup" };
 const KINDS = Object.keys(KIND_LABELS);
 const REMINDERS = Object.keys(REMINDER_LABELS);
 const label = (kind: string) => (KIND_LABELS as Record<string, string>)[kind] || kind;
@@ -35,6 +36,7 @@ export function usePersonalCalendarAccess(signedIn: boolean) {
 
 export function useCeoSchedule(flash: (message: string) => void) {
   const [events, setEvents] = useState<CeoEvent[]>([]);
+  const [standup, setStandup] = useState<Standup | null>(null);
   const [status, setStatus] = useState<"loading" | "ready" | "unavailable" | "error">("loading");
   const [cursor, setCursor] = useState(() => { const date = new Date(); return { year: date.getFullYear(), month: date.getMonth() }; });
   const [now, setNow] = useState(() => new Date());
@@ -49,11 +51,11 @@ export function useCeoSchedule(flash: (message: string) => void) {
 
   const load = useCallback(async () => {
     try {
-      const response = await fetch(`/api/me/calendar?from=${range.from}&to=${range.to}`);
+      const response = await fetch(`/api/me/calendar?from=${range.from}&to=${range.to}&tz=${encodeURIComponent(Intl.DateTimeFormat().resolvedOptions().timeZone || "")}`);
       const body = await response.json().catch(() => ({}));
       if (!response.ok) { setStatus(response.status === 403 ? "unavailable" : "error"); return; }
       if (!body.available) { setEvents([]); setStatus("unavailable"); return; }
-      setEvents(body.events); setStatus("ready");
+      setEvents(body.events); setStandup(body.standup || null); setStatus("ready");
     } catch { setStatus("error"); }
   }, [range.from, range.to]);
   useEffect(() => { void load(); }, [load]);
@@ -104,13 +106,31 @@ export function useCeoSchedule(flash: (message: string) => void) {
     }
   }, [events, now, flash]);
 
-  return { report: flash, events, status, cursor, setCursor, now, today, agenda, everything, reminders, save, remove, byDate: useMemo(() => eventsByDate(events), [events]) };
+  const changeStandup = async (next: Standup) => { await send("/api/me/calendar/standup", "PUT", next); await load(); };
+  return { standup, changeStandup, report: flash, events, status, cursor, setCursor, now, today, agenda, everything, reminders, save, remove, byDate: useMemo(() => eventsByDate(events), [events]) };
 }
 type Schedule = ReturnType<typeof useCeoSchedule>;
+const WEEKDAYS = ["Sunday", "Monday", "Tuesday", "Wednesday", "Thursday", "Friday", "Saturday"];
+
+/** A manager moves their weekly stand-up to another day or time, or switches it off. */
+function StandupSheet({ s, onClose }: { s: Schedule; onClose: () => void }) {
+  const [draft, setDraft] = useState<Standup>(s.standup || { weekday: 3, time: "17:00", enabled: true });
+  const [busy, setBusy] = useState(false);
+  const [error, setError] = useState("");
+  const save = async () => { setBusy(true); setError(""); try { await s.changeStandup(draft); onClose(); s.report(draft.enabled ? `Stand-up set for ${WEEKDAYS[draft.weekday]}s at ${draft.time}` : "Weekly stand-up turned off"); } catch (problem) { setError(problem instanceof Error ? problem.message : "That could not be saved."); setBusy(false); } };
+  return <Sheet title="Weekly stand-up" left={{ label: "Cancel", onClick: onClose, disabled: busy }} right={{ label: busy ? "Saving…" : "Save", onClick: () => void save(), disabled: busy || !draft.time }}>
+    <div className="ceo-group">
+      <label className="ceo-row"><span>On</span><input type="checkbox" checked={draft.enabled} onChange={event => setDraft({ ...draft, enabled: event.target.checked })} /></label>
+      <label className="ceo-row"><span>Day</span><select value={draft.weekday} disabled={!draft.enabled} onChange={event => setDraft({ ...draft, weekday: Number(event.target.value) })}>{WEEKDAYS.map((day, index) => <option key={day} value={index}>{day}</option>)}</select></label>
+      <label className="ceo-row"><span>Time</span><input type="time" value={draft.time} disabled={!draft.enabled} onChange={event => setDraft({ ...draft, time: event.target.value })} /></label>
+    </div>
+    {error && <div className="notice" role="alert">{error}</div>}
+  </Sheet>;
+}
 
 const Unavailable = ({ status }: { status: Schedule["status"] }) => <div className="ceo-state"><strong>{status === "error" ? "Couldn’t load" : status === "loading" ? "Loading…" : "Not available yet"}</strong><span>{status === "error" ? "Check your connection and try again." : status === "loading" ? "" : "Your calendar becomes available once the calendar update has been applied."}</span></div>;
 
-function CalendarCard({ s, onOpen, onAdd }: { s: Schedule; onOpen: (event: CeoEvent) => void; onAdd: (date: string) => void }) {
+function CalendarCard({ s, onOpen, onAdd, onStandup }: { s: Schedule; onOpen: (event: CeoEvent) => void; onAdd: (date: string) => void; onStandup: () => void }) {
   const [selected, setSelected] = useState(s.today);
   const grid = monthGrid(s.cursor.year, s.cursor.month);
   const step = (delta: number) => s.setCursor(({ year, month }) => { const date = new Date(year, month + delta, 1); return { year: date.getFullYear(), month: date.getMonth() }; });
@@ -145,6 +165,7 @@ function CalendarCard({ s, onOpen, onAdd }: { s: Schedule; onOpen: (event: CeoEv
             <span className="ceo-cal-event-bar" aria-hidden="true" /><span className="ceo-cal-event-time">{event.startTime || "All-day"}</span><span className="ceo-cal-event-title">{event.title}</span>{event.reminderMinutes != null && <Bell size={12} aria-label="Has an alert" />}</button>)}
         {dayEvents.length > 3 && <div className="ceo-empty-line">+{dayEvents.length - 3} more</div>}
       </div></>}
+  {s.standup && <button type="button" className="ceo-standup-setting" onClick={onStandup}><span>Weekly stand-up</span><b>{s.standup.enabled ? `${WEEKDAYS[s.standup.weekday].slice(0, 3)} ${s.standup.time}` : "Off"}</b><ChevronRight size={14} /></button>}
   </section>;
 }
 
@@ -152,7 +173,7 @@ function AgendaRow({ item, s, onOpen }: { item: ReturnType<typeof buildAgenda>[n
   const [busy, setBusy] = useState(false);
   const event = item.event as CeoEvent;
   return <div className={`ceo-agenda-item kind-${event.kind}${event.completed ? " completed" : ""}`}>
-    <button type="button" className="ceo-agenda-check" aria-label={event.completed ? `Mark “${event.title}” as not done` : `Mark “${event.title}” as completed`} disabled={busy}
+    <button type="button" className="ceo-agenda-check" style={event.recurring ? { visibility: "hidden" } : undefined} aria-label={event.completed ? `Mark “${event.title}” as not done` : `Mark “${event.title}” as completed`} disabled={busy}
       onClick={async () => { setBusy(true); try { await s.save({ completed: !event.completed }, event.id); } catch (problem) { s.report(problem instanceof Error ? problem.message : "That could not be saved."); } finally { setBusy(false); } }}>{event.completed && <Check size={13} strokeWidth={3} />}</button>
     <button type="button" className="ceo-agenda-main" onClick={() => onOpen(event)}>
       <b>{event.title}</b><small className={item.section === "overdue" && !event.completed ? "overdue" : ""}>{item.section === "overdue" && !event.completed ? `Overdue · ${item.subtitle}` : item.subtitle}</small>
@@ -189,7 +210,7 @@ function Sheet({ title, left, right, children }: { title: string; left: { label:
   </div>;
 }
 
-function EventModal({ state, s, onClose, setState }: { state: Exclude<ModalState, null | { mode: "agenda" }>; s: Schedule; onClose: () => void; setState: (state: ModalState) => void }) {
+function EventModal({ state, s, onClose, setState }: { state: Exclude<ModalState, null | { mode: "agenda" } | { mode: "standup" }>; s: Schedule; onClose: () => void; setState: (state: ModalState) => void }) {
   const existing = state.mode === "create" ? undefined : state.event;
   const [draft, setDraft] = useState<Draft>(() => toDraft(existing, state.mode === "create" ? state.date : undefined));
   const [busy, setBusy] = useState(false);
@@ -199,7 +220,7 @@ function EventModal({ state, s, onClose, setState }: { state: Exclude<ModalState
   const run = async (work: () => Promise<unknown>, after: () => void) => { setBusy(true); setError(""); try { await work(); after(); } catch (problem) { setError(problem instanceof Error ? problem.message : "That could not be saved."); setBusy(false); } };
 
   if (state.mode === "view" && existing) {
-    return <Sheet title="Event" left={{ label: "Close", onClick: onClose }} right={{ label: "Edit", onClick: () => setState({ mode: "edit", event: existing }) }}>
+    return <Sheet title="Event" left={{ label: "Close", onClick: onClose }} right={existing.recurring ? undefined : { label: "Edit", onClick: () => setState({ mode: "edit", event: existing }) }}>
       <div className={`ceo-view-hero kind-${existing.kind}`}><span className="ceo-kind-dot" aria-hidden="true" /><div><h3>{existing.title}</h3><p>{shortDate(existing.date)}{existing.startTime ? ` · ${existing.startTime}${existing.endTime ? `–${existing.endTime}` : ""}` : " · All-day"}</p></div></div>
       <div className="ceo-group ceo-details">
         <div className="ceo-row"><span>Type</span><b>{label(existing.kind)}</b></div>
@@ -208,8 +229,8 @@ function EventModal({ state, s, onClose, setState }: { state: Exclude<ModalState
         <div className="ceo-row"><span>Alert</span><b>{existing.reminderMinutes == null ? "None" : (REMINDER_LABELS as Record<string, string>)[existing.reminderMinutes]}</b></div>
         <div className="ceo-row"><span>Status</span><b>{existing.completed ? "Completed" : agendaSubtitle(existing, s.today) || "Open"}</b></div>
       </div>
-      <div className="ceo-group"><button type="button" className="ceo-action" disabled={busy} onClick={() => { onClose(); void s.save({ completed: !existing.completed }, existing.id).catch(problem => s.report(problem instanceof Error ? problem.message : "That could not be saved.")); }}>{existing.completed ? "Mark as Not Done" : "Mark as Completed"}</button></div>
-      <div className="ceo-group"><button type="button" className="ceo-action danger" disabled={busy} onClick={() => { if (!confirmDelete) { setConfirmDelete(true); return; } onClose(); void s.remove(existing.id).catch(problem => s.report(problem instanceof Error ? problem.message : "That could not be deleted.")); }}>{confirmDelete ? "Tap again to delete" : "Delete Event"}</button></div>
+      {!existing.recurring && <div className="ceo-group"><button type="button" className="ceo-action" disabled={busy} onClick={() => { onClose(); void s.save({ completed: !existing.completed }, existing.id).catch(problem => s.report(problem instanceof Error ? problem.message : "That could not be saved.")); }}>{existing.completed ? "Mark as Not Done" : "Mark as Completed"}</button></div>}
+      {!existing.recurring && <div className="ceo-group"><button type="button" className="ceo-action danger" disabled={busy} onClick={() => { if (!confirmDelete) { setConfirmDelete(true); return; } onClose(); void s.remove(existing.id).catch(problem => s.report(problem instanceof Error ? problem.message : "That could not be deleted.")); }}>{confirmDelete ? "Tap again to delete" : "Delete Event"}</button></div>}
       {error && <div className="ceo-error" role="alert">{error}</div>}
     </Sheet>;
   }
@@ -255,9 +276,10 @@ export function CeoSchedule({ flash }: { flash: (message: string) => void }) {
   const s = useCeoSchedule(flash);
   const [modal, setModal] = useState<ModalState>(null);
   return <div className="ceo-schedule">
-    <CalendarCard s={s} onOpen={event => setModal({ mode: "view", event })} onAdd={date => setModal({ mode: "create", date })} />
-    <AgendaCard s={s} onOpen={event => setModal({ mode: "view", event })} onViewAll={() => setModal({ mode: "agenda" })} />
-    {modal?.mode === "agenda" && <AgendaModal s={s} onClose={() => setModal(null)} onOpen={event => setModal({ mode: "view", event })} />}
-    {modal && modal.mode !== "agenda" && <EventModal key={modal.mode === "create" ? `new-${modal.date}` : `${modal.mode}-${modal.event.id}`} state={modal} s={s} onClose={() => setModal(null)} setState={setModal} />}
+    <CalendarCard s={s} onStandup={() => setModal({ mode: "standup" })} onOpen={event => setModal(event.series === "standup" ? { mode: "standup" } : { mode: "view", event })} onAdd={date => setModal({ mode: "create", date })} />
+    <AgendaCard s={s} onOpen={event => setModal(event.series === "standup" ? { mode: "standup" } : { mode: "view", event })} onViewAll={() => setModal({ mode: "agenda" })} />
+    {modal?.mode === "agenda" && <AgendaModal s={s} onClose={() => setModal(null)} onOpen={event => setModal(event.series === "standup" ? { mode: "standup" } : { mode: "view", event })} />}
+    {modal?.mode === "standup" && <StandupSheet s={s} onClose={() => setModal(null)} />}
+    {modal && modal.mode !== "agenda" && modal.mode !== "standup" && <EventModal key={modal.mode === "create" ? `new-${modal.date}` : `${modal.mode}-${modal.event.id}`} state={modal} s={s} onClose={() => setModal(null)} setState={setModal} />}
   </div>;
 }

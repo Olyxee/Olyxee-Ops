@@ -1,5 +1,6 @@
 import { OrgError } from "../org/plan.mjs";
 import { PERSONAL_EVENT_KINDS, REMINDER_CHOICES } from "./schema.mjs";
+import { DEFAULT_STANDUP } from "../../../shared/managers-meeting.mjs";
 
 // All reads and writes are scoped to ownerUserId. There is no way to address another person's event: an id that
 // belongs to someone else behaves exactly like an id that does not exist.
@@ -124,4 +125,42 @@ export async function deleteEvent(db, { ownerUserId, id }) {
   const { rowCount } = await db.query("DELETE FROM public.personal_calendar_events WHERE id::text = $1 AND owner_user_id = $2", [String(id), ownerUserId]);
   if (!rowCount) throw new OrgError("That event could not be found.", 404, "not_found");
   return { id };
+}
+
+// A manager's weekly stand-up time. No row means the default.
+const standupReady = new WeakMap();
+async function ensureStandupTable(db) {
+  if (!standupReady.has(db)) {
+    standupReady.set(db, db.query(`
+      CREATE TABLE IF NOT EXISTS public.personal_calendar_standups (
+        user_id uuid PRIMARY KEY REFERENCES public.ops_users(id) ON DELETE CASCADE,
+        weekday integer NOT NULL CHECK (weekday BETWEEN 0 AND 6),
+        start_time text NOT NULL CHECK (start_time ~ '^([01][0-9]|2[0-3]):[0-5][0-9]$'),
+        enabled boolean NOT NULL DEFAULT true,
+        updated_at timestamptz NOT NULL DEFAULT now()
+      )`).catch((error) => { standupReady.delete(db); throw error; }));
+  }
+  return standupReady.get(db);
+}
+
+export async function getStandup(db, userId) {
+  await ensureStandupTable(db);
+  const row = (await db.query("SELECT weekday, start_time, enabled FROM public.personal_calendar_standups WHERE user_id = $1", [userId])).rows[0];
+  return row ? { weekday: row.weekday, time: row.start_time, enabled: row.enabled } : { ...DEFAULT_STANDUP };
+}
+
+export async function saveStandup(db, userId, input = {}) {
+  const current = await getStandup(db, userId);
+  const next = {
+    weekday: input.weekday === undefined ? current.weekday : Number(input.weekday),
+    time: input.time === undefined ? current.time : input.time,
+    enabled: input.enabled === undefined ? current.enabled : Boolean(input.enabled),
+  };
+  if (!Number.isInteger(next.weekday) || next.weekday < 0 || next.weekday > 6) throw new OrgError("Choose a day for the stand-up.");
+  if (!isTime(next.time)) throw new OrgError("Enter the stand-up time as HH:MM.");
+  await db.query(`
+    INSERT INTO public.personal_calendar_standups (user_id, weekday, start_time, enabled) VALUES ($1,$2,$3,$4)
+    ON CONFLICT (user_id) DO UPDATE SET weekday = EXCLUDED.weekday, start_time = EXCLUDED.start_time, enabled = EXCLUDED.enabled, updated_at = now()`,
+    [userId, next.weekday, next.time, next.enabled]);
+  return next;
 }

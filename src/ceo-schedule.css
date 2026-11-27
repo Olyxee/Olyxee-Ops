@@ -120,3 +120,18 @@ body .workspace-board .ceo-card { padding: 0; display: flex; flex-direction: col
 .ceo-agenda-group .ceo-group > * + * { border-top: 0; }
 
 @media (prefers-reduced-motion: reduce) { .ceo-cal-day > span, .ceo-agenda-check, .ceo-switch, .ceo-switch::after { transition: none; } }
+
+.ceo-standup-setting { all: unset; box-sizing: border-box; display: flex; align-items: center; gap: 8px; width: 100%; margin-top: 8px; padding: 9px 12px; border-radius: 12px; background: #f4f6f5; cursor: pointer; font-size: 13px; color: #33413a; }
+.ceo-standup-setting span { flex: 1; }
+.ceo-standup-setting b { font-weight: 600; color: #0a7a52; }
+.ceo-standup-setting:focus-visible { outline: 2px solid #0a7a52; outline-offset: 1px; }
+
+/* Managers have a calendar and their Tasks card: stack the two in the same place on the board. */
+.workspace-passthrough { display: contents; }
+.workspace-calendar-stack { display: flex; flex-direction: column; gap: 16px; min-width: 0; }
+@media (min-width: 701px) {
+  .workspace-board:not(.workspace-board-member) .workspace-calendar-stack { grid-area: 1 / 5 / 2 / 13; }
+  .workspace-board:not(.workspace-board-member) .workspace-calendar-stack > .ceo-schedule,
+  .workspace-board:not(.workspace-board-member) .workspace-calendar-stack > #workspace-tasks { grid-area: auto !important; }
+}
+@media (min-width: 701px) { .workspace-board:has(.workspace-calendar-stack) .me-card { align-self: start !important; height: auto !important; } }

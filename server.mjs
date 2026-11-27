@@ -450,7 +450,18 @@ const loadOrgPeople = peoplePool ? createPeopleLoader(peoplePool) : null;
 // The live functions (teams) with their leaders and members, for project assignment and visibility.
 const liveFunctionsView = () => (orgDb && loadOrgPeople ? getChart(orgDb, loadOrgPeople).then(buildFunctionsView) : Promise.resolve({ functions: [] }));
 // The CEO's private calendar and agenda (own table, own account only; see server/services/personal-calendar).
-if (orgDb) registerPersonalCalendarRoutes(app, { db: orgDb, requireAuth, requireAccount });
+if (orgDb) registerPersonalCalendarRoutes(app, {
+  db: orgDb,
+  requireAuth,
+  requireAccount,
+  // Someone has a team when people report to them or they supervise interns.
+  hasTeam: async (account) => {
+    const person = await resolveExternalPerson(account.email);
+    if (!person?.external_id) return false;
+    const found = await orgDb.query("SELECT 1 FROM public.org_relationships WHERE manager_ref = $1 AND effective_to IS NULL AND type IN ('reports_to','intern_supervisor') LIMIT 1", [person.external_id]);
+    return found.rows.length > 0;
+  },
+});
 if (orgDb && loadOrgPeople) {
   registerOrgRoutes(app, {
     db: orgDb,

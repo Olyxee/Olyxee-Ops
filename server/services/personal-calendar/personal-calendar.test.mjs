@@ -21,12 +21,12 @@ async function boot({ migrate = true } = {}) {
   await add("tech", "Superadmin");                           // a technical Superadmin without the CEO's authority
   await add("manager", "Manager", ["org.approve"]);          // approval authority alone is not enough
   await add("member", "Member");
-  await add("vp", "Manager");                                // the VP: gets a calendar only if the CEO grants one
+  await add("vp", "Member");                                 // someone who gets a calendar only if the CEO grants one
   const app = express();
   app.use(express.json());
   const requireAuth = (request, response, next) => (request.headers["x-user"] ? next() : response.status(401).json({ error: "auth" }));
   const requireAccount = (request, _response, next) => { request.appAccount = accounts.get(request.headers["x-user"]); next(); };
-  registerPersonalCalendarRoutes(app, { db: w.db, requireAuth, requireAccount });
+  registerPersonalCalendarRoutes(app, { db: w.db, requireAuth, requireAccount, hasTeam: async (account) => account.display_name === "manager" });
   const server = await new Promise((resolve) => { const s = app.listen(0, () => resolve(s)); });
   const base = `http://127.0.0.1:${server.address().port}`;
   const call = async (as, method, path, body) => {
@@ -37,15 +37,24 @@ async function boot({ migrate = true } = {}) {
 }
 const RANGE = "from=2026-11-01&to=2026-12-31";
 
-test("only the CEO can use the calendar; everyone else is refused by the server", async () => {
+test("the CEO and managers can use the calendar; everyone else is refused by the server", async () => {
   const w = await boot();
   try {
     assert.equal((await w.call(null, "GET", `/api/me/calendar?${RANGE}`)).status, 401);
-    for (const who of ["tech", "manager", "member"]) {
+    for (const who of ["tech", "member"]) {
       assert.equal((await w.call(who, "GET", `/api/me/calendar?${RANGE}`)).status, 403, `${who} must not read`);
       assert.equal((await w.call(who, "POST", "/api/me/calendar/events", { title: "x", date: "2026-11-12" })).status, 403, `${who} must not write`);
     }
     assert.equal((await w.call("ceo", "GET", `/api/me/calendar?${RANGE}`)).status, 200);
+    // a manager has their own calendar with the weekly managers' meeting; the CEO's does not add it
+    await w.call("ceo", "POST", "/api/me/calendar/events", { title: "Private", date: "2026-11-12" });
+    const mine = await w.call("manager", "GET", `/api/me/calendar?from=2026-12-01&to=2026-12-31&tz=Asia/Karachi`);
+    assert.equal(mine.status, 200);
+    assert.deepEqual(mine.body.events.filter((event) => !event.series).map((event) => `${event.title} ${event.date} ${event.startTime}`), ["04", "11", "18", "25"].map((day) => `Weekly Managers Meeting 2026-12-${day} 23:30`));
+    assert.equal((await w.call("ceo", "GET", `/api/me/calendar?${RANGE}`)).body.events.every((event) => !event.recurring), true);
+    w.accounts.get("manager").profile_data = { contactDetails: "+27 71 000 0000" };       // the contact number wins over the device
+    assert.equal((await w.call("manager", "GET", `/api/me/calendar?from=2026-12-04&to=2026-12-04&tz=Asia/Karachi`)).body.events[0].startTime, "20:30");
+    assert.equal((await w.call("manager", "DELETE", "/api/me/calendar/events/managers-meeting-2026-12-04")).status, 404);
   } finally { w.close(); }
 });
 
@@ -108,6 +117,25 @@ test("bad input is rejected with a clear message and nothing is saved", async ()
     assert.equal((await post({ title: "Ok title", date: "2026-11-12", reminderMinutes: 7 })).status, 400);
     assert.equal((await post({ title: "Ok title", date: "2026-11-12", startTime: null, reminderMinutes: 15 })).status, 400);     // "15 minutes before" needs a time
     assert.equal((await w.db.query("SELECT count(*)::int n FROM public.personal_calendar_events")).rows[0].n, 0);
+  } finally { w.close(); }
+});
+
+test("a manager with a team starts with a Wednesday 17:00 stand-up and can move it or switch it off", async () => {
+  const w = await boot();
+  try {
+    const december = () => w.call("manager", "GET", "/api/me/calendar?from=2026-12-01&to=2026-12-31");
+    const standups = (body) => body.events.filter((event) => event.series === "standup").map((event) => `${event.date} ${event.startTime}`);
+    const first = (await december()).body;
+    assert.deepEqual(first.standup, { weekday: 3, time: "17:00", enabled: true });
+    assert.equal(standups(first)[0], "2026-12-02 17:00");
+    assert.equal((await w.call("manager", "PUT", "/api/me/calendar/standup", { weekday: 1, time: "09:30" })).status, 200);
+    assert.equal(standups((await december()).body)[0], "2026-12-07 09:30");
+    assert.equal((await w.call("manager", "PUT", "/api/me/calendar/standup", { enabled: false })).status, 200);
+    assert.deepEqual(standups((await december()).body), []);
+    assert.equal((await w.call("manager", "PUT", "/api/me/calendar/standup", { time: "25:00" })).status, 400);
+    assert.equal((await w.call("manager", "PUT", "/api/me/calendar/standup", { weekday: 9 })).status, 400);
+    assert.equal((await w.call("ceo", "PUT", "/api/me/calendar/standup", { weekday: 1 })).status, 403);
+    assert.equal((await w.call("member", "PUT", "/api/me/calendar/standup", { weekday: 1 })).status, 403);
   } finally { w.close(); }
 });
 

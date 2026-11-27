@@ -1,19 +1,21 @@
 import { OrgError } from "../org/plan.mjs";
+import { managersMeetings, standupMeetings, timeZoneFromPhone, validTimeZone } from "../../../shared/managers-meeting.mjs";
 import { getUserCapabilities, holds } from "../org/store.mjs";
-import { deleteEvent, grantPersonalCalendar, hasPersonalCalendarAccess, listEvents, personalCalendarReady, revokePersonalCalendar, saveEvent } from "./store.mjs";
+import { deleteEvent, getStandup, grantPersonalCalendar, hasPersonalCalendarAccess, listEvents, personalCalendarReady, revokePersonalCalendar, saveEvent, saveStandup } from "./store.mjs";
 
 /**
  * /api/me/calendar: a private calendar and agenda. Two checks on every call, both on the server:
- *   1. the caller is the CEO (a Superadmin who also holds the organisational approval authority) or has been
- *      given a personal calendar by the CEO, and
+ *   1. the caller is the CEO (a Superadmin who also holds the organisational approval authority), has a Manager
+ *      login, or has been given a personal calendar by the CEO, and
  *   2. every query is scoped to the caller's own account, so nobody can read or change anyone else's events.
- * Only the CEO can give or take away a personal calendar.
+ * Only the CEO can give or take away a personal calendar. Managers also see the weekly managers' meeting.
  */
-export function registerPersonalCalendarRoutes(app, { db, requireAuth, requireAccount }) {
+export function registerPersonalCalendarRoutes(app, { db, requireAuth, requireAccount, hasTeam = async () => false }) {
   const base = [requireAuth, requireAccount];
   const isCeo = async (request) => request.appAccount.app_role === "Superadmin" && holds(await getUserCapabilities(db, request.appAccount.id), "org.approve");
 
-  const canUse = async (request) => (await isCeo(request)) || (await hasPersonalCalendarAccess(db, request.appAccount.id));
+  const isManager = (request) => request.appAccount.app_role === "Manager";
+  const canUse = async (request) => isManager(request) || (await isCeo(request)) || (await hasPersonalCalendarAccess(db, request.appAccount.id));
 
   const guard = (handler, { needsReady = true, ceoOnly = false } = {}) => async (request, response) => {
     try {
@@ -43,8 +45,29 @@ export function registerPersonalCalendarRoutes(app, { db, requireAuth, requireAc
 
   app.get("/api/me/calendar", ...base, guard(async (request, response) => {
     if (!(await personalCalendarReady(db))) return response.json({ available: false });
-    response.json({ available: true, events: await listEvents(db, { ownerUserId: request.appAccount.id, from: String(request.query.from || ""), to: String(request.query.to || "") }) });
+    const from = String(request.query.from || ""), to = String(request.query.to || "");
+    const events = await listEvents(db, { ownerUserId: request.appAccount.id, from, to });
+    let standup = null;
+    if (isManager(request)) {
+      // Shown in the manager's local time: from their contact number, otherwise the device they are using.
+      const device = validTimeZone(String(request.query.tz || "")) ? String(request.query.tz) : undefined;
+      const timeZone = timeZoneFromPhone(request.appAccount.profile_data?.contactDetails) || device;
+      events.push(...managersMeetings({ from, to, timeZone }));
+      if (await hasTeam(request.appAccount)) {
+        standup = await getStandup(db, request.appAccount.id);
+        events.push(...standupMeetings({ from, to, setting: standup, timeZone }));
+      }
+      events.sort((a, b) => a.date.localeCompare(b.date) || String(a.startTime || "").localeCompare(String(b.startTime || "")));
+    }
+    response.json({ available: true, events, standup });
   }, { needsReady: false }));
+
+  // A manager with a team moves or switches off their own weekly stand-up.
+  app.put("/api/me/calendar/standup", ...base, guard(async (request, response) => {
+    if (!isManager(request) || !(await hasTeam(request.appAccount))) return response.status(403).json({ error: "The weekly stand-up is for managers with a team." });
+    const { weekday, time, enabled } = request.body || {};
+    return response.json(await saveStandup(db, request.appAccount.id, { weekday, time, enabled }));
+  }));
 
   app.post("/api/me/calendar/events", ...base, guard(async (request, response) =>
     response.status(201).json(await saveEvent(db, { ownerUserId: request.appAccount.id, ...fields(request.body) }))));
