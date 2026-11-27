@@ -69,17 +69,6 @@
   .objective-track-bar { margin-left: 16px; margin-right: 16px; }
   .objective-update-form { padding-left: 16px; padding-right: 16px; }
 }
-@media (prefers-color-scheme: dark) {
-  .objective-track, .objective-updates { background: #141c18; border-color: #26322c; }
-  .objective-track-head h2, .objective-check-copy b, .objective-update-copy header b, .objective-assign-list b, .objective-checklist-editor li { color: #e8efeb; }
-  .objective-handed-person { background: #1d2822; color: #dbe6e0; }
-  .objective-check-list > li, .objective-update-list > li { border-color: #212d27; }
-  .objective-update-form textarea { background: #101714; border-color: #2a3731; color: #e8efeb; }
-  .objective-update-copy p { color: #c4d1ca; }
-  .objective-assign-list button { background: #141c18; border-color: #2a3731; }
-  .objective-checklist-editor li { background: #1a231f; }
-}
-
 .objective-assign-picker .objective-assign-list button > svg { flex: 0 0 auto; color: #0a7a52; }
 
 .objective-files-editor { display: grid; gap: 8px; }
@@ -91,4 +80,3 @@
 .objective-files-editor li button:hover { background: #e8ece9; color: #b3261e; }
 .objective-files-add { justify-self: start; display: inline-flex; align-items: center; gap: 8px; cursor: pointer; }
 .objective-files-add.disabled { opacity: .6; cursor: default; }
-@media (prefers-color-scheme: dark) { .objective-files-editor li { background: #1a231f; color: #e8efeb; } }

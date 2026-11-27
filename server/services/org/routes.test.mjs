@@ -38,8 +38,11 @@ test("authorisation matrix: view, propose, approve, delegate are separate and Su
   const w = await boot();
   try {
     assert.equal((await w.call(null, "GET", "/api/org/chart")).status, 401);
-    assert.equal((await w.call("tech", "GET", "/api/org/chart")).status, 200);           // everyone signed in can see the structure...
-    assert.equal((await w.call("intern", "GET", "/api/org/chart")).status, 200);
+    assert.equal((await w.call("tech", "GET", "/api/org/chart")).status, 200);           // managers and administrators see the structure...
+    assert.equal((await w.call("intern", "GET", "/api/org/chart")).status, 403);         // ...Member logins (interns included) do not
+    assert.equal((await w.call("intern", "GET", "/api/org/me")).body.canViewChart, false);
+    assert.equal((await w.call("tech", "GET", "/api/org/me")).body.canViewChart, true);
+    assert.equal((await w.call("vp", "GET", "/api/org/me")).body.canViewChart, true);
     assert.equal((await w.call("intern", "GET", "/api/org/history")).status, 403);       // ...but history and editing stay with capability holders
     assert.equal((await w.call("intern", "POST", "/api/org/changes/preview", { subjectRef: "account-4", title: "X" })).status, 403);
     assert.equal((await w.call("vp", "GET", "/api/org/chart")).status, 200);

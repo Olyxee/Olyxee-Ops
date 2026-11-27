@@ -9,11 +9,5 @@
 .people-copy:hover svg { color: #0a7a52; }
 .people-copy:focus-visible { outline: 2px solid #0a7a52; outline-offset: 1px; }
 .people-profile-link.static { cursor: default; }
-@media (prefers-color-scheme: dark) {
-  .people-search { background: #141c18; border-color: #26322c; }
-  .people-search input { color: #e8efeb; }
-  .people-copy:hover { background: #1d2822; }
-}
-
 /* "People I work with" on a member's home sits under the profile and activity cards. */
 .workspace-board-member .workspace-stack-summary > .workspace-people { grid-area: auto !important; grid-row: 3; height: auto !important; min-height: 0 !important; }

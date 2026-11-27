@@ -27,8 +27,3 @@
 @media (max-width: 620px) {
   .photo-editor-grid { grid-template-columns: 1fr; }
 }
-@media (prefers-color-scheme: dark) {
-  .photo-editor-preview-card { background: #17201c; border-color: #2a3731; }
-  .photo-editor-label, .photo-editor-preview-card small, .photo-editor-preview-row small, .photo-edit-hint { color: #9fb0a8; }
-  .photo-preview { background: #223029; color: #cfe3d8; }
-}

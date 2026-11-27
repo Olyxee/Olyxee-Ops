@@ -27,17 +27,17 @@ async function api(path: string, init?: RequestInit) {
 }
 
 export function useOrgAccess(signedIn: boolean): OrgAccess {
-  const [state, setState] = useState<{ loaded: boolean; enabled: boolean; capabilities: Capability[]; version: number }>({ loaded: false, enabled: false, capabilities: [], version: 0 });
+  const [state, setState] = useState<{ loaded: boolean; enabled: boolean; capabilities: Capability[]; version: number; canViewChart: boolean }>({ loaded: false, enabled: false, capabilities: [], version: 0, canViewChart: false });
   const refresh = useCallback(async () => {
     try {
       const result = await api("/api/org/me");
-      if (result.ok) setState({ loaded: true, enabled: Boolean(result.body.enabled), capabilities: result.body.capabilities || [], version: result.body.version || 0 });
+      if (result.ok) setState({ loaded: true, enabled: Boolean(result.body.enabled), capabilities: result.body.capabilities || [], version: result.body.version || 0, canViewChart: Boolean(result.body.canViewChart) });
       else setState(current => ({ ...current, loaded: true }));
     } catch { setState(current => ({ ...current, loaded: true })); }
   }, []);
   useEffect(() => { if (signedIn) void refresh(); }, [signedIn, refresh]);
   const can = (capability: string) => state.capabilities.some(item => item.capability === capability);
-  const canView = state.enabled;   // the structure is visible to everyone; editing is gated by capabilities
+  const canView = state.enabled && state.canViewChart;   // managers and administrators; editing is gated by capabilities
   return { ...state, can, canView, refresh };
 }
 

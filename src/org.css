@@ -80,23 +80,6 @@
 .org-card:hover .org-card-more,.org-card:focus-within .org-card-more,.org-card:focus .org-card-more{opacity:1;visibility:visible;pointer-events:auto;transform:translate(-50%,0)}
 .org-card-more:empty{display:none}
 .org-hier-inner{padding-bottom:130px}
-@media (prefers-color-scheme:dark){
-  .org-hier li::before,.org-hier li::after,.org-hier ul ul::before{border-color:#43504a}
-  .org-hier li:last-child::before{border-right-color:#43504a}
-  .org-card{background:#1c2320;border-color:#33403a}
-  .org-card-more{background:#1c2320;border-color:#33403a;box-shadow:0 10px 24px rgba(0,0,0,.4)}
-  .org-card:hover,.org-card:focus-within,.org-card:focus{border-color:#6f8a7d}
-  .org-card-intern{background:#19201d}
-  .org-card-root{border-color:#6f8a7d}
-  .org-avatar{background:#2a3a32;color:#cfe3d8}
-  .org-card-root .org-avatar{background:#cfe3d8;color:#16241d}
-  .org-skel{background:linear-gradient(90deg,#27322d 25%,#313f38 50%,#27322d 75%);background-size:200% 100%}
-  .org-skel-link{background:#43504a}
-  .org-card-title{color:#aab8b1}
-  .org-tree ul ul{border-left-color:#3a4540}
-  .org-row{border-bottom-color:#2f3a35}
-  .org-leads{border-color:#3a4540}
-}
 @media (max-width:640px){
   .org-tree ul ul{margin-left:6px;padding-left:8px}
   .org-person{min-width:140px}
@@ -108,15 +91,9 @@
 .org-cover-tag.interim{background:#e8f1ff;color:#1a56b0;border:1px solid #c6dafc}
 .org-cover-tag.away{background:#fff6e2;color:#96590a;border:1px solid #f1d9a8}
 .org-card:has(.org-cover-tag.away){opacity:.92;border-style:dashed}
-@media (prefers-color-scheme: dark){
-  .org-cover-tag.interim{background:#14263f;color:#9cc2ff;border-color:#27456f}
-  .org-cover-tag.away{background:#3a2c10;color:#f0c473;border-color:#6b4a14}
-}
-
 /* "Organisation chart" button: label on the left, an orange icon pinned to the right end. */
 .org-chart-button{display:inline-flex;align-items:center;justify-content:space-between;gap:14px;min-width:190px;padding:8px 8px 8px 16px;border-radius:999px;font-weight:600}
 .org-chart-button-icon{display:inline-grid;place-items:center;width:28px;height:28px;border-radius:50%;background:#fff1e0;color:#e8710a;margin-left:auto;transition:transform .18s ease,background .18s ease}
 .org-chart-button:hover .org-chart-button-icon{transform:translateX(2px);background:#ffe3c2}
-@media (prefers-color-scheme: dark){.org-chart-button-icon{background:#3a2410;color:#ffa24d}.org-chart-button:hover .org-chart-button-icon{background:#4a2e14}}
 .avatar-prompt-back{z-index:2000}
 .avatar-prompt-required{font-size:11px;font-weight:700;letter-spacing:.04em;text-transform:uppercase;color:#b3261e}

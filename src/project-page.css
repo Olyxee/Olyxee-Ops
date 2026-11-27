@@ -43,20 +43,8 @@
 .project-sheet-list span { display: grid; gap: 1px; }
 .project-sheet-list small { color: #7b8983; font-size: 12.5px; }
 @media (max-width: 560px) { .project-page-hero { padding: 18px; } .project-page-title h1 { font-size: 24px; } .project-page-list > li, .project-page-list > li > button { padding-left: 16px; padding-right: 16px; } }
-@media (prefers-color-scheme: dark) {
-  .project-page-hero, .project-page-card { background: #151c19; border-color: #26312c; }
-  .project-page-title h1, .project-page-card-head h2, .project-page-list b, .project-page-count strong { color: #eef4f1; }
-  .project-page-title p, .project-page-list small, .project-page-empty, .project-sheet-note, .project-sheet-list small { color: #9db0a7; }
-  .project-page-teams span { background: #1f2f28; color: #9fd8bc; }
-  .project-page-card-head span, .project-page-icon { background: #212b26; color: #b4c4bc; }
-  .project-page-list > li { border-color: #212b26; }
-  .project-page-bar { background: #26312c; }
-  .project-sheet-list { border-color: #26312c; }
-  .project-sheet-list li + li { border-color: #212b26; }
-}
 .project-page-secondary { display: inline-flex; align-items: center; gap: 7px; border: 0; cursor: pointer; padding: 10px 16px; border-radius: 999px; background: #eef2f0; color: #25322c; font: inherit; font-size: 14px; font-weight: 600; }
 .project-page-secondary:hover { background: #e3e9e6; }
 .project-edit-logo { display: flex; align-items: center; gap: 16px; margin-bottom: 14px; }
 .project-edit-logo > div { display: flex; gap: 8px; flex-wrap: wrap; }
 .project-sheet-delete { margin-right: auto; }
-@media (prefers-color-scheme: dark) { .project-page-secondary { background: #212b26; color: #d5e2db; } }

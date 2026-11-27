@@ -32,13 +32,18 @@ export function registerOrgRoutes(app, { db, loadPeople, requireAuth, requireAcc
   };
   const base = [requireAuth, requireAccount];
 
-  app.get("/api/org/me", ...base, guard(async ({ response, capabilities }) => {
-    response.json({ enabled: isEnabled(), capabilities, version: await getVersion(db) });
+  // The organisation chart is for managers and administrators (and anyone given an organisation capability).
+  // Member logins, which includes interns, do not see it.
+  const mayViewChart = (account, capabilities) => account?.app_role !== "Member" || capabilities.length > 0;
+
+  app.get("/api/org/me", ...base, guard(async ({ request, response, capabilities }) => {
+    response.json({ enabled: isEnabled(), capabilities, canViewChart: mayViewChart(request.appAccount, capabilities), version: await getVersion(db) });
   }, { enabledOnly: false }));
 
-  // Everyone signed in may see the structure: names, titles, functions and reporting lines (no contact details).
-  // Completed internships and editing stay with people who hold an organisation capability.
+  // Names, titles, functions and reporting lines (no contact details). Completed internships and editing stay with
+  // people who hold an organisation capability.
   app.get("/api/org/chart", ...base, guard(async ({ request, response, capabilities }) => {
+    if (!mayViewChart(request.appAccount, capabilities)) throw new OrgError("The organisation chart is available to managers.", 403, "forbidden");
     const asOf = request.query.asOf ? new Date(String(request.query.asOf)) : null;
     if (asOf && Number.isNaN(asOf.getTime())) throw new OrgError("asOf must be a valid date.");
     await syncDirectory();

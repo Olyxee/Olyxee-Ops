@@ -71,18 +71,3 @@
 .objective-project-icon.small .project-logo { border-radius: 9px; }
 .task-title-cell { display: flex; align-items: center; gap: 12px; }
 
-@media (prefers-color-scheme: dark) {
-  .obj-group { background: #17201c; }
-  .obj-title { color: #eef4f1; }
-  .obj-desc { color: #c4d1ca; }
-  .obj-projects button { background: #17201c; color: #dbe6e0; }
-  .obj-projects button.selected { background: #14352a; border-color: #2fa77a; color: #bfeed9; }
-  .obj-row { color: #e8efeb; }
-  .obj-rows > .obj-row, .obj-rows > .obj-fold > .obj-row { border-color: #26322c; }
-  .obj-segment { background: #26322c; }
-  .obj-segment button.on { background: #3a4a42; color: #fff; }
-  .obj-fold-head:hover { background: #1d2822; }
-  .obj-fold-body { background: #131b17; border-color: #26322c; }
-  .obj-pick-list button, .obj-steps li, .obj-files li, .obj-add { background: #17201c; border-color: #2a3731; color: #e8efeb; }
-  .obj-pick-list b { color: #e8efeb; }
-}
