@@ -16,7 +16,7 @@ import "./intern-task-detail.css";
 import "./feedback-conversation.css";
 
 function Login() {
-  const [email, setEmail] = useState(window.location.pathname === "/sign-in" ? "" : "info@olyxee.com");
+  const [email, setEmail] = useState("");
   const [password, setPassword] = useState("");
   const [error, setError] = useState("");
   const [submitting, setSubmitting] = useState(false);
