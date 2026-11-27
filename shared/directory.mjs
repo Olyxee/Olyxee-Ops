@@ -25,3 +25,12 @@ export function closeColleagues(me, people, { unassigned = "Unassigned" } = {}) 
     ))
     .sort((a, b) => rank(a) - rank(b) || String(a.name).localeCompare(String(b.name)));
 }
+
+/**
+ * Most recently active first; people who have never signed in come last, by name. `activity` maps a person id to the
+ * time they were last seen (milliseconds). Only the order leaves the server, so nobody's timestamps are exposed.
+ */
+export function orderByRecentActivity(people, activity) {
+  const at = (person) => activity.get(person.id) || 0;
+  return people.slice().sort((a, b) => at(b) - at(a) || String(a.name).localeCompare(String(b.name)));
+}

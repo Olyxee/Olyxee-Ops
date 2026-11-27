@@ -672,7 +672,8 @@ function UnifiedWorkspace({functions,ceoSchedule,flash,user,team,statuses,tasks,
           // Everyone can look anyone up. Opening a full profile stays with administrators and managers who may see it.
           const privileged=isAdmin(user)||isManager(user);
           const canOpen=(person:User)=>privileged&&!person.directoryOnly;
-          const directory=((p.databasePeople||p.team||users) as User[]).filter(isCurrentTeamMember).slice().sort((x,y)=>x.name.localeCompare(y.name));
+          // The server lists the most recently signed-in first; anyone online right now moves to the very top.
+          const directory=((p.databasePeople||p.team||users) as User[]).filter(isCurrentTeamMember).slice().sort((x,y)=>Number(p.onlineUserIds.includes(y.id))-Number(p.onlineUserIds.includes(x.id)));
           const copyEmail=(email:string)=>{void navigator.clipboard.writeText(email).then(()=>p.flash(`${email} copied`)).catch(()=>p.flash("Could not copy. Select the email and copy it."))};
        const employees=directory.filter(person=>employmentOf(person)==="Employee"); const interns=directory.filter(person=>employmentOf(person)==="Intern");
        const query=peopleQuery.trim().toLowerCase();

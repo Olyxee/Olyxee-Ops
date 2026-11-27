@@ -1,6 +1,6 @@
 import test from "node:test";
 import assert from "node:assert/strict";
-import { closeColleagues, withDirectory } from "./directory.mjs";
+import { closeColleagues, orderByRecentActivity, withDirectory } from "./directory.mjs";
 
 const person = (id, extra = {}) => ({ id, name: id, email: `${id}@example.test`, department: "Engineering", contactDetails: "+27 000", githubUsername: "secret", hasOpsAccess: true, opsActive: true, lastSeenAt: "x", accountStatus: "Active", ...extra });
 
@@ -31,4 +31,11 @@ test("without a function, only the manager and direct reports count", () => {
   const me = person("me", { department: "Unassigned", reportsTo: "boss" });
   const people = [me, person("boss"), person("stray", { department: "Unassigned" })];
   assert.deepEqual(closeColleagues(me, people).map((item) => item.id), ["boss"]);
+});
+
+test("recently active people come first and those never seen come last, by name", () => {
+  const people = [person("zed"), person("old"), person("amy"), person("now")];
+  const order = orderByRecentActivity(people, new Map([["old", 1000], ["now", 9000]]));
+  assert.deepEqual(order.map((item) => item.id), ["now", "old", "amy", "zed"]);
+  assert.deepEqual(people.map((item) => item.id), ["zed", "old", "amy", "now"], "the original list is not reordered");
 });
