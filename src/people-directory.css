@@ -1,0 +1,19 @@
+/* People page: search everyone and copy an email in one tap. */
+.people-search { display: flex; align-items: center; gap: 10px; margin: 0 0 12px; padding: 10px 14px; border-radius: 14px; background: #fff; border: 1px solid #e3e9e6; color: #7b8983; }
+.people-search input { flex: 1; min-width: 0; border: 0; outline: 0; background: transparent; font: inherit; font-size: 14px; color: #17211c; }
+.people-search:focus-within { outline: 2px solid #0a7a52; outline-offset: 1px; }
+.people-copy { all: unset; box-sizing: border-box; display: inline-flex; align-items: center; gap: 8px; max-width: 100%; padding: 6px 10px; margin-left: -10px; border-radius: 10px; cursor: pointer; }
+.people-copy span { overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+.people-copy svg { flex: 0 0 auto; color: #8a9892; }
+.people-copy:hover { background: #eef4f1; }
+.people-copy:hover svg { color: #0a7a52; }
+.people-copy:focus-visible { outline: 2px solid #0a7a52; outline-offset: 1px; }
+.people-profile-link.static { cursor: default; }
+@media (prefers-color-scheme: dark) {
+  .people-search { background: #141c18; border-color: #26322c; }
+  .people-search input { color: #e8efeb; }
+  .people-copy:hover { background: #1d2822; }
+}
+
+/* "People I work with" on a member's home sits under the profile and activity cards. */
+.workspace-board-member .workspace-stack-summary > .workspace-people { grid-area: auto !important; grid-row: 3; height: auto !important; min-height: 0 !important; }

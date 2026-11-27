@@ -32,6 +32,7 @@ import { registerOrgRoutes } from "./server/services/org/routes.mjs";
 import { createDirectorySync } from "./server/services/org/sync.mjs";
 import { fromPgPool, getChart } from "./server/services/org/store.mjs";
 import { buildFunctionsView } from "./server/services/org/functions-view.mjs";
+import { withDirectory } from "./shared/directory.mjs";
 import { applyProgress, canOpenObjectiveAsset, canTrackObjective, keepOthersObjectives, mergeObjectiveProgress, ProgressError, uniqueObjectiveIds } from "./shared/objective-progress.mjs";
 import { checkUpload, createReceiveUpload, readStoredAsset, storeAsset } from "./server/services/assets/assets.mjs";
 import { assignableByLeader, leadsTeamOnProject, objectiveOwnersFor, peopleLedBy, validTeamIds } from "./shared/project-teams.mjs";
@@ -630,7 +631,8 @@ app.get("/api/people", requireAuth, requireAccount, async (request, response) =>
           const led = orgEnabled() && orgDb && current ? peopleLedBy(await liveFunctionsView().catch(() => ({ functions: [] })), current.id) : new Set();
           return people.filter((person) => person.id === current?.id || led.has(person.id));
         })();
-    return response.json({ connected: true, source: "Supabase", people: visiblePeople });
+    // Everyone can find everyone (name, email, title, function); full records stay limited as above.
+    return response.json({ connected: true, source: "Supabase", people: withDirectory(people, visiblePeople) });
   } catch (error) {
     console.error("People query failed:", error instanceof Error ? error.message : "Unknown error");
     return response.status(503).json({ error: "Live people records are temporarily unavailable." });
