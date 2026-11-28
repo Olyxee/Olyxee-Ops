@@ -1,7 +1,6 @@
-// Checking a national ID number and shaping the company ID that is issued from it. Each listed country is held to its
+// Checking a national ID number. Each listed country is held to its
 // own format (length, birth date, check digit and so on); obviously made-up numbers are refused everywhere. A number
-// that passes is well formed: only the issuing government can confirm it belongs to the person. The company ID never
-// contains any digit of the national number, because it is printed on cards and barcodes that other people see.
+// that passes is well formed: only the issuing government can confirm it belongs to the person.
 
 const MIN_AGE = 15, MAX_AGE = 100;
 
@@ -75,9 +74,4 @@ export function checkNationalId(countryCode, input, now = new Date()) {
   if (rule.numeric && /\D/.test(value)) return { ok: false, error: `Your ${rule.label} has digits only.` };
   if (madeUp(value) || !rule.valid(value, now)) return { ok: false, error: `That is not a valid ${rule.label}. Expected ${rule.hint}. Check each character.` };
   return { ok: true, value };
-}
-
-/** OLX-ZA-26-0007: company, country, year issued, running number. */
-export function companyNumber(countryCode, year, serial) {
-  return `OLX-${String(countryCode).toUpperCase()}-${String(year % 100).padStart(2, "0")}-${String(serial).padStart(4, "0")}`;
 }

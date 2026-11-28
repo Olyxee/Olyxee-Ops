@@ -11,3 +11,27 @@
 .people-profile-link.static { cursor: default; }
 /* "People I work with" on a member's home sits under the profile and activity cards. */
 .workspace-board-member .workspace-stack-summary > .workspace-people { grid-area: auto !important; grid-row: 3; height: auto !important; min-height: 0 !important; }
+
+/* The home people card's title: a company directory, not a list heading. */
+body .app #workspace-people .workspace-icon.team-icon { background: linear-gradient(145deg, #1b4f9c, #08214a); box-shadow: 0 5px 12px rgba(8, 33, 74, .32); color: #fff; }
+body .app #workspace-people .team-title { display: flex; flex-direction: column; gap: 1px; min-width: 0; text-align: left; }
+body .app #workspace-people .team-title b { color: #0b1b33; font-size: 16px; font-weight: 750; letter-spacing: -.02em; line-height: 1.2; }
+body .app #workspace-people .team-title small { color: #66758a; font-size: 11.5px; font-weight: 500; }
+
+/* A person's employee card, from their row. */
+body .app .people-card-button { all: unset; box-sizing: border-box; display: inline-grid; place-items: center; width: 40px; height: 40px; border-radius: 13px; background: #eef4ff; color: #0a6cff; cursor: pointer; transition: scale .38s cubic-bezier(.34, 1.45, .5, 1), background-color .22s ease, color .22s ease, box-shadow .3s ease; }
+body .app .people-card-button:hover { background: #0a6cff; box-shadow: 0 8px 18px rgba(10, 108, 255, .35); color: #fff; scale: 1.08; }
+body .app .people-card-button:active { scale: .93; }
+body .app .people-card-button:focus-visible { outline: 3px solid rgba(10, 108, 255, .45); outline-offset: 2px; }
+
+/* On a phone each person is a card: picture and name with their employee card button, then e-mail, title, activity. */
+@media (max-width: 700px) {
+  body .app.workspace-shell .table-wrap:has(.people-table) { overflow: visible; padding: 0; border: 0; background: transparent; box-shadow: none; }
+  body .app.workspace-shell table.people-table, body .app.workspace-shell table.people-table tbody { display: block; width: 100%; min-width: 0 !important; }
+  body .app.workspace-shell table.people-table thead { display: none; }
+  body .app.workspace-shell table.people-table tbody tr { display: grid; grid-template-columns: minmax(0, 1fr) auto; align-items: center; column-gap: 10px; margin: 0 0 10px; padding: 12px 14px; border: 0; border-radius: 18px; background: #fff; box-shadow: 0 4px 14px rgba(6, 30, 66, .1); }
+  body .app.workspace-shell table.people-table tbody td { display: block; grid-column: 1 / -1; width: auto; min-width: 0; padding: 3px 0; border: 0; text-align: left; white-space: normal; overflow-wrap: anywhere; }
+  body .app.workspace-shell table.people-table tbody td:nth-child(1) { grid-column: 1; grid-row: 1; }
+  body .app.workspace-shell table.people-table tbody td:nth-child(5) { grid-column: 2; grid-row: 1; }
+  body .app.workspace-shell table.people-table .people-copy { margin-left: -10px; }
+}

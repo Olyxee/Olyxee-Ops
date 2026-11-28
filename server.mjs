@@ -13,7 +13,7 @@ import {
   validateEmailConfiguration,
 } from "./server/services/notifications/email-service.mjs";
 import { handleResendWebhook } from "./server/services/notifications/resend-webhook.mjs";
-import { reminderDays, taskReminderKey, utcDate, weeklySummary } from "./server/services/notifications/schedule-logic.mjs";
+import { reminderDays, taskReminderKey, utcDate, weeklyReport, weeklySummary } from "./server/services/notifications/schedule-logic.mjs";
 import {
   buildObjectiveBlockerNotices,
   canonicalNoticeUserId,
@@ -32,13 +32,14 @@ import { registerOrgRoutes } from "./server/services/org/routes.mjs";
 import { createDirectorySync } from "./server/services/org/sync.mjs";
 import { fromPgPool, getChart } from "./server/services/org/store.mjs";
 import { buildFunctionsView } from "./server/services/org/functions-view.mjs";
-import { orderByRecentActivity, withDirectory } from "./shared/directory.mjs";
+import { orderByRecentActivity, withDirectory, cardCircle, withoutCardDetails } from "./shared/directory.mjs";
 import { applyProgress, canOpenObjectiveAsset, canTrackObjective, keepOthersObjectives, mergeObjectiveProgress, ProgressError, uniqueObjectiveIds } from "./shared/objective-progress.mjs";
 import { checkUpload, createReceiveUpload, readStoredAsset, storeAsset } from "./server/services/assets/assets.mjs";
 import { assignableByLeader, leadsTeamOnProject, objectiveOwnersFor, peopleLedBy, validTeamIds } from "./shared/project-teams.mjs";
 import { registerPersonalCalendarRoutes } from "./server/services/personal-calendar/routes.mjs";
 import { registerIdentityRoutes } from "./server/services/identity/routes.mjs";
-import { identitiesByEmail, identityFor } from "./server/services/identity/store.mjs";
+import { objectiveProjectIds } from "./shared/member-projects.mjs";
+import { identitiesByEmail, identityFor, reissueLegacyNumbers } from "./server/services/identity/store.mjs";
 import { createPeopleLoader } from "./server/services/org/people-source.mjs";
 import { recordNewPerson, endPersonOrg, currentResponsibilities } from "./server/services/org/lifecycle.mjs";
 import { createOrgNotifier } from "./server/services/org/notify.mjs";
@@ -451,6 +452,17 @@ const loadOrgPeople = peoplePool ? createPeopleLoader(peoplePool) : null;
 // The live functions (teams) with their leaders and members, for project assignment and visibility.
 const liveFunctionsView = () => (orgDb && loadOrgPeople ? getChart(orgDb, loadOrgPeople).then(buildFunctionsView) : Promise.resolve({ functions: [] }));
 // Everyone registers their national ID once and is issued a company ID (see server/services/identity).
+// Numbers from the earlier format are replaced on the live server only, once.
+let legacyNumbers;
+const replaceLegacyNumbers = () => {
+  if (!isProduction || !orgDb) return Promise.resolve();
+  legacyNumbers ||= reissueLegacyNumbers(orgDb, { secret: process.env.SESSION_SECRET }).catch((error) => {
+    legacyNumbers = undefined;
+    console.error("Company ID re-issue failed:", error instanceof Error ? error.message : "Unknown error");
+  });
+  return legacyNumbers;
+};
+app.use("/api/me", async (_request, _response, next) => { await replaceLegacyNumbers(); next(); });
 if (orgDb) registerIdentityRoutes(app, {
   db: orgDb,
   requireAuth,
@@ -653,13 +665,18 @@ app.get("/api/people", requireAuth, requireAccount, async (request, response) =>
     // Recently signed-in people come first.
     const activity = new Map(people.map((person) => [person.id, Math.max(onlinePresence.get(person.id) || 0, Date.parse(person.lastSeenAt) || 0, Date.parse(person.lastLoginAt) || 0)]));
     // company IDs come only from ID registration
+    await replaceLegacyNumbers();
     const identities = orgDb ? await identitiesByEmail(orgDb).catch(() => new Map()) : new Map();
     for (const person of [...people, ...visiblePeople]) {
       const identity = identities.get(String(person.email || "").trim().toLowerCase());
       person.employeeNumber = identity?.companyNumber;
       person.countryCode = identity?.countryCode;
     }
-    return response.json({ connected: true, source: "Supabase", people: orderByRecentActivity(withDirectory(people, visiblePeople, { activity: ["Superadmin", "Admin", "Manager"].includes(role) }), activity) });
+    const listed = orderByRecentActivity(withDirectory(people, visiblePeople, { activity: ["Superadmin", "Admin", "Manager"].includes(role) }), activity);
+    // company IDs and countries go only to administrators and to the people someone works with
+    if (["Superadmin", "Admin"].includes(role)) return response.json({ connected: true, source: "Supabase", people: listed });
+    const ledByMe = orgEnabled() && orgDb && current ? peopleLedBy(await liveFunctionsView().catch(() => ({ functions: [] })), current.id) : new Set();
+    return response.json({ connected: true, source: "Supabase", people: withoutCardDetails(listed, cardCircle(current, people, ledByMe)) });
   } catch (error) {
     console.error("People query failed:", error instanceof Error ? error.message : "Unknown error");
     return response.status(503).json({ error: "Live people records are temporarily unavailable." });
@@ -1210,13 +1227,14 @@ app.post("/api/people/:id/ops-access", requireAuth, requireAccount, async (reque
         recipientUserId: accountResult.rows[0].id,
         relatedInternshipId: kind === "intern" ? request.params.id : null,
         subject: "Create your Olyxee Ops password",
-        intro: `Hello ${firstName}, your Olyxee Ops account is ready. Use the secure button below to create your password. For your security, passwords are never sent by email. This single-use link expires in 24 hours.`,
+        recipientName: firstName,
+        intro: `Welcome aboard. Your Olyxee Ops account is ready, and all that's left is to choose your password.\n\nUse the link below to set it. We never send passwords by email, and the link works once, for the next 24 hours.`,
+        closing: "If the link has expired by the time you get to it, ask your manager to send a new one.",
         details: [
           { label: "Role", value: accountResult.rows[0].role },
           { label: "Department", value: person.department },
           { label: "Login email", value: person.email },
-          { label: "Password", value: "Create securely using the button below" },
-        ],
+                  ],
         ctaLabel: "Create your password",
         ctaUrl: setupUrl,
         deduplicationKey: `account-invite:${accountResult.rows[0].id}:${tokenResult.rows[0].id}`,
@@ -1899,7 +1917,8 @@ app.post("/api/tasks", requireAuth, requireAccount, async (request, response) =>
       const queued = await queueTaskAssigneeEmail(client, { ...createdTask, assignee_external_id: assignedId }, {
         type: "task.assigned",
         subject: `New task assigned: ${title}`,
-        intro: `You have been assigned a new task by ${identity.name}.`,
+        intro: `I've just given you a new task on ${project}: "${title}".\n\nHave a read through the brief below, and tell me early if anything is unclear or looks like it might slip.`,
+        signedBy: identity.name,
         details: [
           { label: "Task", value: title },
           { label: "Project", value: project },
@@ -2045,8 +2064,9 @@ app.patch("/api/tasks/:id", requireAuth, requireAccount, async (request, respons
           type: nextStatus === "Completed" ? "task.approved" : "task.changes_requested",
           subject: `${nextStatus === "Completed" ? "Task approved" : "Changes requested"}: ${lockedTask.title}`,
           intro: nextStatus === "Completed"
-            ? `${identity.name} approved your completed work.`
-            : `${identity.name} reviewed your work and requested changes.`,
+            ? `I've gone through your work on "${lockedTask.title}" and approved it. Thanks for seeing it through.`
+            : `I've gone through your work on "${lockedTask.title}". It's close, but there are a few changes I need before I can approve it. My notes are below.`,
+          signedBy: identity.name,
           details: [
             { label: "Task", value: lockedTask.title },
             { label: "Project", value: lockedTask.project },
@@ -2067,7 +2087,8 @@ app.patch("/api/tasks/:id", requireAuth, requireAccount, async (request, respons
         const assignmentEmailId = await queueTaskAssigneeEmail(client, { ...lockedTask, assignee_external_id: assignedId }, {
           type: "task.assigned",
           subject: `New task assigned: ${lockedTask.title}`,
-          intro: `${identity.name} assigned this task to you.`,
+          intro: `I've passed "${lockedTask.title}" to you. Here's what you need to get started.`,
+          signedBy: identity.name,
           details: [
             { label: "Task", value: lockedTask.title },
             { label: "Project", value: project },
@@ -2182,7 +2203,8 @@ app.post("/api/tasks/:id/updates", requireAuth, requireAccount, async (request, 
       emailIds.push(...await queueTaskManagerEmails(client, task, (_recipient, managerId) => ({
         type: "task.progress_updated",
         subject: `Progress update: ${task.title}`,
-        intro: `${identity.name} posted a progress update.`,
+        intro: `I've just posted an update on "${task.title}" so you know where things stand.`,
+        signedBy: identity.name,
         details: [
           { label: "Intern", value: identity.name },
           { label: "Task", value: task.title },
@@ -2271,7 +2293,9 @@ app.post("/api/tasks/:id/help", requireAuth, requireAccount, async (request, res
     emailIds.push(...await queueTaskManagerEmails(client, task, (_recipient, managerId) => ({
       type: "task.help_requested",
       subject: `Help requested: ${identity.name} — ${task.title}`,
-      intro: `${identity.name} needs help with an assigned task.`,
+      intro: `I'm stuck on "${task.title}" and could use your help. I've explained the problem below.`,
+      signedBy: identity.name,
+      closing: "A quick reply in Ops would help me keep moving.",
       details: [
         { label: "Intern", value: identity.name },
         { label: "Project", value: task.project },
@@ -2348,7 +2372,11 @@ app.post("/api/tasks/:id/submit", requireAuth, requireAccount, async (request, r
     emailIds.push(...await queueTaskManagerEmails(client, task, (_recipient, managerId) => ({
       type: "task.submitted",
       subject: `Work ready for review: ${task.title}`,
-      intro: `${identity.name} ${resubmission ? "resubmitted" : "submitted"} work for review.`,
+      intro: resubmission
+        ? `I've made the changes to "${task.title}" and sent it back for another look.`
+        : `I've finished "${task.title}" and it's ready for you to review.`,
+      signedBy: identity.name,
+      closing: "Keen to hear what you think.",
       details: [
         { label: "Intern", value: identity.name },
         { label: "Project", value: task.project },
@@ -2477,8 +2505,8 @@ app.all("/api/email/process-scheduled", async (request, response) => {
       type: overdue ? "task.overdue" : "task.due_soon",
       subject: `Task ${overdue ? "overdue" : "due tomorrow"}: ${task.title}`,
       intro: overdue
-        ? "This task is overdue and still open."
-        : "This task is due tomorrow.",
+        ? `Just a note that "${task.title}" is past its due date and still open.\n\nPlease update it today. If something is holding you up, tell your manager so they can help.`
+        : `A quick reminder that "${task.title}" is due tomorrow.\n\nIf you don't think you'll make it, tell your manager today so the plan can change.`,
       details: [
         { label: "Task", value: task.title },
         { label: "Project", value: task.project },
@@ -2545,15 +2573,12 @@ app.all("/api/email/process-scheduled", async (request, response) => {
       const manager = managerResult.rows[0];
       const managerAccount = manager?.email ? await appPool.query("SELECT id FROM public.ops_users WHERE lower(email)=lower($1) AND active=true LIMIT 1", [manager.email]) : { rows: [] };
       if (manager) manager.userId = managerAccount.rows[0]?.id || null;
-      const details = [
-        { label: "Assigned", value: summary.assigned }, { label: "Completed", value: summary.completed },
-        { label: "In progress", value: summary.inProgress }, { label: "Awaiting review", value: summary.awaitingReview },
-        { label: "Overdue", value: summary.overdue }, { label: "Recent progress updates", value: summary.recentProgress },
-        { label: "Unresolved help requests", value: summary.unresolvedHelp },
-      ];
+      const ownReport = weeklyReport(summary);
+      const teamReport = weeklyReport(summary, intern.full_name);
+      const details = [{ label: "Week starting", value: weekKey }];
       const subject = `Weekly Ops review: ${intern.full_name}`;
-      const internId = await queueRecipient(internRecipient, { type: "weekly_review.ready", subject, intro: "Your factual weekly task summary is ready in Olyxee Ops.", details, ctaLabel: "Open weekly review", deduplicationKey: `weekly-review:${weekKey}:${externalId}` });
-      const managerId = await queueRecipient(manager, { type: "weekly_review.ready", subject, intro: `Weekly task summary for ${intern.full_name}.`, details: [{ label: "Intern", value: intern.full_name }, ...details], recipientUserId: managerAccount.rows[0]?.id, ctaLabel: "Open Olyxee Ops", deduplicationKey: `weekly-review:${weekKey}:${externalId}:${manager?.external_id || "manager"}` });
+      const internId = await queueRecipient(internRecipient, { type: "weekly_review.ready", subject, title: "Your week in review", recipientName: intern.full_name, ...ownReport, details, closing: "Have a good week. Keep the updates coming, they make this much more useful.", ctaLabel: "Open weekly review", deduplicationKey: `weekly-review:${weekKey}:${externalId}` });
+      const managerId = await queueRecipient(manager, { type: "weekly_review.ready", subject, title: `Weekly review: ${intern.full_name}`, recipientName: manager?.name, ...teamReport, details: [{ label: "Intern", value: intern.full_name }, ...details], closing: "A few minutes of feedback from you this week would go a long way.", recipientUserId: managerAccount.rows[0]?.id, ctaLabel: "Open Olyxee Ops", deduplicationKey: `weekly-review:${weekKey}:${externalId}:${manager?.external_id || "manager"}` });
       if (internId) { queuedIds.push(internId); categoryCounts.weeklyReview += 1; }
       if (managerId) { queuedIds.push(managerId); categoryCounts.weeklyReview += 1; }
       const endDate = intern.planned_end_date;
@@ -2561,8 +2586,8 @@ app.all("/api/email/process-scheduled", async (request, response) => {
       for (const offset of offsets) {
         const reminderDetails = [{ label: "Intern", value: intern.full_name }, { label: "Planned end date", value: utcDate(endDate) }, { label: "Days remaining", value: offset }];
         const subjectEnding = `Internship ending in ${offset} days: ${intern.full_name}`;
-        const endingInternId = await queueRecipient(internRecipient, { type: "internship.ending_soon", subject: subjectEnding, intro: "Your planned internship end date is approaching. Review next steps in Olyxee Ops.", details: reminderDetails, ctaLabel: "Open Olyxee Ops", deduplicationKey: `internship-ending:${externalId}:${utcDate(endDate)}:${offset}:intern` });
-        const endingManagerId = await queueRecipient(manager, { type: "internship.ending_soon", subject: subjectEnding, intro: `The planned internship end date for ${intern.full_name} is approaching.`, details: reminderDetails, ctaLabel: "Open Olyxee Ops", deduplicationKey: `internship-ending:${externalId}:${utcDate(endDate)}:${offset}:manager` });
+        const endingInternId = await queueRecipient(internRecipient, { type: "internship.ending_soon", subject: subjectEnding, intro: "Your internship is coming to an end soon, so I wanted to give you good notice.\n\nUse the time to wrap up open work, hand over anything others will need, and chat to your manager about what comes next.", details: reminderDetails, ctaLabel: "Open Olyxee Ops", deduplicationKey: `internship-ending:${externalId}:${utcDate(endDate)}:${offset}:intern` });
+        const endingManagerId = await queueRecipient(manager, { type: "internship.ending_soon", subject: subjectEnding, intro: `${intern.full_name}'s internship is coming to an end soon.\n\nPlease plan the handover and set aside some time for a closing chat.`, details: reminderDetails, ctaLabel: "Open Olyxee Ops", deduplicationKey: `internship-ending:${externalId}:${utcDate(endDate)}:${offset}:manager` });
         if (endingInternId) { queuedIds.push(endingInternId); categoryCounts.internshipEnding += 1; }
         if (endingManagerId) { queuedIds.push(endingManagerId); categoryCounts.internshipEnding += 1; }
       }
@@ -2594,8 +2619,10 @@ app.get("/api/state/:key", requireAuth, requireAccount, async (request, response
       `, [identity.externalId]);
       const taskProjectNames = new Set(assignedTaskProjects.rows.map((row) => row.project));
       const view = await liveFunctionsView().catch(() => ({ functions: [] }));
+      const objectiveState = await appPool.query("SELECT state_value FROM workspace_state WHERE state_key = 'objectives'");
+      const fromObjectives = objectiveProjectIds(objectiveState.rows[0]?.state_value, identity.externalId);
       value = Array.isArray(value)
-        ? value.filter((project) => (project.assigneeIds || []).includes(identity.externalId) || taskProjectNames.has(project.name)
+        ? value.filter((project) => (project.assigneeIds || []).includes(identity.externalId) || taskProjectNames.has(project.name) || fromObjectives.has(project.id)
           // A team lead (of a whole function or one of its teams) sees the projects the CEO gave to their team.
           || leadsTeamOnProject(view, project, identity.externalId))
         : [];

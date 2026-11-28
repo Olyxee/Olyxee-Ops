@@ -1,6 +1,6 @@
 import test from "node:test";
 import assert from "node:assert/strict";
-import { checkNationalId, companyNumber } from "./national-id.mjs";
+import { checkNationalId } from "./national-id.mjs";
 
 // All numbers here are invented. 8001015009087 is the widely published South African sample.
 const now = new Date("2026-06-01T00:00:00Z");
@@ -58,8 +58,4 @@ test("made-up numbers are refused everywhere", () => {
 
 test("a country is required", () => {
   assert.equal(ok("", "12345678"), false);
-});
-
-test("the company ID has its own format and none of the national number", () => {
-  assert.equal(companyNumber("za", 2026, 7), "OLX-ZA-26-0007");
 });

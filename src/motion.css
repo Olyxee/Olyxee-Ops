@@ -1,0 +1,88 @@
+/* One way of moving for the whole app, in the manner of Apple's interfaces: quick to respond, soft to settle.
+   It animates the separate "scale" and "translate" properties, so it never overwrites a transform a component uses
+   to position or flip itself. People who ask their device for less motion get none of it. */
+
+:root {
+  --spring: cubic-bezier(.34, 1.45, .5, 1);      /* a small overshoot, for things you touch */
+  --glide: cubic-bezier(.22, 1, .36, 1);         /* long ease-out, for things that arrive */
+}
+
+@media (prefers-reduced-motion: no-preference) {
+  html { scroll-behavior: smooth; }
+
+  /* Everything pressable answers the finger */
+  body button, body .btn, body [role="button"], body label.btn, body a[href] {
+    transition: scale .38s var(--spring), translate .38s var(--spring), background-color .22s ease, color .22s ease, border-color .22s ease, box-shadow .3s var(--glide), opacity .22s ease, filter .22s ease;
+  }
+  body button:not(:disabled):active, body .btn:not(:disabled):active, body [role="button"]:active, body label.btn:active { scale: .955; transition-duration: .09s; }
+
+  /* Lists: the row under the pointer comes forward, and a person's picture grows to meet it, easing its neighbours
+     as the pointer passes from one to the next */
+  body .workspace-list > button, body .review-objective-row, body .intern-task-list > button, body .objective-list-row, body .ceo-group > *, body .fn-card button {
+    transition: translate .42s var(--glide), scale .42s var(--spring), background-color .22s ease, box-shadow .35s var(--glide);
+  }
+  body .workspace-list > button:not(:active):hover, body .intern-task-list > button:not(:active):hover { translate: 3px 0; }
+  body .app .avatar, body .app .project-logo, body .app .department-identity-icon, body .app .workspace-icon { transition: scale .45s var(--spring), translate .45s var(--spring), box-shadow .35s var(--glide); }
+  body .workspace-list > button:hover .avatar, body .people-table tbody tr:hover .avatar, body .objective-handed-person:hover .avatar, body .objective-contributor:hover .avatar, body .profile-trigger:hover .avatar { scale: 1.18; box-shadow: 0 6px 16px rgba(10, 30, 50, .22); }
+  body .workspace-list > button:has(+ button:hover) .avatar, body .workspace-list > button:hover + button .avatar, body .people-table tbody tr:has(+ tr:hover) .avatar, body .people-table tbody tr:hover + tr .avatar { scale: 1.07; }
+  body .avatar-stack > span { transition: translate .4s var(--spring); }
+  body .avatar-stack > span:hover { translate: 0 -4px; }
+  body .people-table tbody tr { transition: background-color .25s ease; }
+  body .workspace-project-grid > button:hover .project-logo, body .project-card:hover .project-logo { scale: 1.1; translate: 0 -4px; box-shadow: 0 12px 24px rgba(10, 30, 50, .2); }
+  body .intern-nav button:hover svg, body .workspace-head-actions button:hover svg { scale: 1.15; }
+  body .intern-nav button svg, body .workspace-head-actions button svg { transition: scale .4s var(--spring), translate .4s var(--spring); }
+
+  /* Typing: the field lights up and settles as you go in */
+  body input:not([type="checkbox"]):not([type="radio"]):not([type="file"]), body textarea, body select {
+    caret-color: #0a6cff; transition: box-shadow .35s var(--glide), border-color .22s ease, background-color .22s ease, scale .35s var(--spring);
+  }
+  body textarea:focus, body .app input:not([type="checkbox"]):not([type="radio"]):focus, body .app select:focus { box-shadow: 0 0 0 4px rgba(10, 108, 255, .16); }
+  body .global-search:focus-within, body .workspace-topbar [class*="search"]:focus-within { scale: 1.02; }
+  body .workspace-topbar [class*="search"] { transition: scale .4s var(--spring), box-shadow .35s var(--glide); }
+  body input[type="checkbox"] { transition: scale .35s var(--spring); }
+  body input[type="checkbox"]:active { scale: .85; }
+  body .objective-check-box { transition: scale .4s var(--spring), background-color .25s ease, border-color .25s ease; }
+  body li:active .objective-check-box { scale: .82; }
+
+  /* Things arriving: cards and pages rise into place, sheets and menus pop */
+  body .workspace-content > *:not(.workspace-board) { animation: m-page .42s var(--glide) backwards; }
+  body .workspace-board .workspace-card:not(.me-card), body .workspace-board .ceo-card { animation: m-card .55s var(--glide) backwards; }
+  body .workspace-board #workspace-agenda, body .workspace-board #workspace-review { animation-delay: .05s; }
+  body .workspace-board #workspace-people, body .workspace-board #workspace-projects { animation-delay: .1s; }
+  body .workspace-board #workspace-departments { animation-delay: .14s; }
+  body .modal-back { animation: m-fade .26s ease backwards; }
+  body .modal-back > * { animation: m-sheet .46s var(--spring) backwards; }
+  body .notification-popover, body .profile-menu { transform-origin: top right; animation: m-pop .32s var(--spring) backwards; }
+  body .people-table tbody tr, body .intern-task-list > button, body .objective-list-row { animation: m-row .4s var(--glide) backwards; }
+  body :is(.people-table tbody tr, .intern-task-list > button, .objective-list-row):nth-child(2) { animation-delay: .03s; }
+  body :is(.people-table tbody tr, .intern-task-list > button, .objective-list-row):nth-child(3) { animation-delay: .06s; }
+  body :is(.people-table tbody tr, .intern-task-list > button, .objective-list-row):nth-child(4) { animation-delay: .09s; }
+  body :is(.people-table tbody tr, .intern-task-list > button, .objective-list-row):nth-child(n+5) { animation-delay: .12s; }
+
+  /* The back button leans the way it will take you */
+  body .app .back-button:hover svg { translate: -3px 0; }
+  body .app .back-button:active svg { translate: -6px 0; }
+  body .back-button svg { transition: translate .4s var(--spring); }
+
+  /* Copy turns into a tick in the same place */
+  body .people-copy-icon svg { transition: scale .42s var(--spring), opacity .2s ease, rotate .42s var(--spring); }
+}
+
+@keyframes m-page { from { opacity: 0; translate: 14px 0; } }
+@keyframes m-card { from { opacity: 0; translate: 0 14px; scale: .985; } }
+@keyframes m-row { from { opacity: 0; translate: 0 8px; } }
+@keyframes m-fade { from { opacity: 0; } }
+@keyframes m-sheet { from { opacity: 0; translate: 0 28px; scale: .96; } }
+@keyframes m-pop { from { opacity: 0; scale: .9; translate: 0 -8px; } }
+
+/* The back button: a frosted pill with a chevron, as on iPhone */
+body .app .back-button, body .app.workspace-shell .main .back-button { display: inline-flex; align-items: center; justify-content: center; gap: 1px; width: auto; min-width: 0; height: 36px; min-height: 36px; padding: 0 14px 0 8px; border: 1px solid rgba(255, 255, 255, .9); border-radius: 999px; background: rgba(255, 255, 255, .78); box-shadow: 0 2px 10px rgba(10, 30, 60, .12); backdrop-filter: blur(16px) saturate(1.6); -webkit-backdrop-filter: blur(16px) saturate(1.6); color: #0a6cff; font: 600 14px/1 -apple-system, BlinkMacSystemFont, "SF Pro Text", "Segoe UI", system-ui, sans-serif; letter-spacing: -.01em; cursor: pointer; }
+body .app .back-button:hover, body .app.workspace-shell .main .back-button:hover { background: #fff; color: #0057d6; box-shadow: 0 6px 18px rgba(10, 30, 60, .18); }
+body .app .back-button:focus-visible { outline: 3px solid rgba(10, 108, 255, .35); outline-offset: 2px; }
+
+/* Copy e-mail: both icons share one spot */
+.people-copy-icon { position: relative; flex: 0 0 auto; display: inline-grid; width: 16px; height: 16px; place-items: center; }
+.people-copy-icon svg { grid-area: 1 / 1; }
+.people-copy-icon svg:last-child { opacity: 0; scale: .3; rotate: -45deg; color: #0a7a52 !important; }
+.people-copy.copied .people-copy-icon svg:first-child { opacity: 0; scale: .3; }
+.people-copy.copied .people-copy-icon svg:last-child { opacity: 1; scale: 1; rotate: 0deg; }

@@ -11,7 +11,7 @@ import { Lanyard, useLanyard } from "./Lanyard";
 
 export type IdCardLevel = "Executive" | "Manager" | "Employee" | "Intern";
 export type IdCardPerson = { name: string; email: string; avatarUrl?: string; employeeNumber?: string; countryCode?: string; contactDetails?: string };
-type Props = { person: IdCardPerson; title: string; level: IdCardLevel; department?: string; avatar: React.ReactNode; onError: (message: string) => void };
+type Props = { person: IdCardPerson; title: string; level: IdCardLevel; department?: string; avatar: React.ReactNode; onError: (message: string) => void; viewOnly?: boolean };
 
 // gradient from the first colour to the second, text in the accent, and the pattern laid over the coloured shapes
 const THEMES: Record<IdCardLevel, { from: string; to: string; accent: string; pattern: "squares" | "bubbles" | null }> = {
@@ -177,8 +177,9 @@ function Logos() {
 
 let hasSwung = false; // the card swings once each time the page is loaded, not on every visit to Home
 
-export function IdCard({ person, title, level, department, avatar, onError }: Props) {
-  const [swinging, setSwinging] = useState(() => !hasSwung);
+export function IdCard({ person, title, level, department, avatar, onError, viewOnly = false }: Props) {
+  // a colleague's card swings every time it is opened, and cannot be downloaded from here
+  const [swinging, setSwinging] = useState(() => viewOnly || !hasSwung);
   const { ref, size } = useLanyard();
   // the country they registered with their ID; until then, the dialling code of their number
   const country = countryByCode(person.countryCode) || countryFromPhone(person.contactDetails);
@@ -204,11 +205,11 @@ export function IdCard({ person, title, level, department, avatar, onError }: Pr
   };
   return <div className={`idc idc-${level.toLowerCase()}${back ? " is-back" : ""}`} style={style}>
     <div className="idc-actions">
-      <button type="button" onClick={() => void download()} disabled={busy} aria-label="Download my ID card" title="Download card"><Download size={15} /></button>
+      {!viewOnly && <button type="button" onClick={() => void download()} disabled={busy} aria-label="Download my ID card" title="Download card"><Download size={15} /></button>}
       <button type="button" onClick={() => setBack((value) => !value)} aria-pressed={back} aria-label="Flip card" title="Flip card"><RotateCw size={15} /></button>
     </div>
     <div className={`idc-hang${size ? swinging ? " is-swinging" : "" : " is-waiting"}`} style={{ "--reach": `${size?.reach || 0}px` } as React.CSSProperties}
-      onAnimationEnd={(event) => { if (event.target === event.currentTarget) { hasSwung = true; setSwinging(false); } }}>
+      onAnimationEnd={(event) => { if (event.target === event.currentTarget) { if (!viewOnly) hasSwung = true; setSwinging(false); } }}>
     <div className="idc-strap" ref={ref}>{size && <Lanyard length={size.space + size.reach} country={country} />}</div>
     <div className="idc-clip" aria-hidden="true"><i /><b /></div>
     <div className="idc-holder">

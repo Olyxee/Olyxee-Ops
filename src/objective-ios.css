@@ -1,0 +1,101 @@
+/* A task or weekly objective, laid out like an iPhone screen: one column of rounded cards in the order you need them.
+   1 what it is, 2 how it is going, 3 the steps, 4 the brief, 5 updates, then files and details. */
+
+body .app.workspace-shell .main .weekly-review-focused { --ink: #0b1220; --soft: #6b7686; --line: #eef0f3; --blue: #0a6cff; --green: #1fae5b; --red: #e5372b; --amber: #e8890c; display: flex; flex-direction: column; gap: 14px; width: 100%; max-width: 780px; margin: 0 auto; padding: 0; border: 0; background: transparent; box-shadow: none; font-family: -apple-system, BlinkMacSystemFont, "SF Pro Text", "SF Pro Display", "Segoe UI", system-ui, sans-serif; letter-spacing: -.01em; }
+body .app .main .weekly-review-focused > .objective-detail-card { display: contents; }
+
+/* top bar */
+body .app .main .weekly-review-focused > .focused-review-nav { order: 0; display: flex; flex-wrap: wrap; align-items: center; justify-content: space-between; gap: 10px; margin: 0; padding: 0; border: 0; background: transparent; }
+body .app .main .weekly-review-focused .focused-review-nav > span { color: #fff; font-size: 12.5px; font-weight: 600; letter-spacing: .02em; text-transform: none; text-shadow: 0 1px 4px rgba(0, 30, 70, .35); }
+
+/* the cards */
+body .app .main .weekly-review-focused :is(.focused-objective-heading, .objective-glance, .objective-control-row, .objective-track, .objective-detail-description, .objective-updates, .objective-resources-card, .focused-objective-projects, .objective-handed, .objective-detail-facts, .objective-progress-summary, .objective-focus-grid) { box-sizing: border-box; width: 100%; margin: 0; padding: 18px 20px; border: 0; border-radius: 22px; background: #fff; box-shadow: 0 8px 24px rgba(6, 30, 66, .10); }
+body .app .main .weekly-review-focused :is(.panel-kicker, .eyebrow) { color: var(--soft); font-size: 12.5px; font-weight: 650; letter-spacing: 0; text-transform: none; }
+body .app .main .weekly-review-focused h2 { color: var(--ink); font-size: 18px; font-weight: 700; letter-spacing: -.02em; }
+
+/* 1 title */
+body .app .main .weekly-review-focused .focused-objective-heading { order: 1; display: flex; flex-direction: column; align-items: flex-start; gap: 14px; }
+body .app .main .weekly-review-focused .focused-objective-heading h1 { margin: 3px 0 10px; color: var(--ink); font-size: 24px; font-weight: 750; line-height: 1.22; letter-spacing: -.025em; }
+body .app .main .weekly-review-focused .focused-objective-owner { display: flex; align-items: center; gap: 10px; width: 100%; margin: 0; padding: 12px 0 0; border: 0; border-top: 1px solid var(--line); border-radius: 0; background: transparent; }
+body .app .main .weekly-review-focused .focused-objective-chips > * { padding: 5px 12px; border: 0; border-radius: 999px; font-size: 12px; font-weight: 650; }
+
+/* 2 at a glance */
+body .app .main .weekly-review-focused .objective-glance { order: 2; display: grid; grid-template-columns: auto minmax(0, 1fr) auto; align-items: center; gap: 16px; }
+.objective-ring { --done: 0; display: grid; place-items: center; width: 62px; height: 62px; border-radius: 50%; background: radial-gradient(closest-side, #fff 76%, transparent 78% 99%, #fff 100%), conic-gradient(var(--blue) calc(var(--done) * 1%), #e8ecf2 0); }
+.tone-done .objective-ring { background: radial-gradient(closest-side, #fff 76%, transparent 78% 99%, #fff 100%), conic-gradient(var(--green) calc(var(--done) * 1%), #e8ecf2 0); }
+.objective-ring b { color: var(--ink); font-size: 14px; font-weight: 750; }
+.objective-glance-copy { display: flex; flex-direction: column; gap: 2px; min-width: 0; }
+.objective-glance-copy strong { color: var(--ink); font-size: 16px; font-weight: 700; }
+.objective-glance-copy small { overflow: hidden; color: var(--soft); font-size: 13px; text-overflow: ellipsis; white-space: nowrap; }
+.objective-due { display: flex; flex-direction: column; align-items: flex-end; gap: 2px; }
+.objective-due b { padding: 5px 12px; border-radius: 999px; background: #eef4ff; color: var(--blue); font-size: 12.5px; font-weight: 700; white-space: nowrap; }
+.tone-late .objective-due b { background: #fdecea; color: var(--red); }
+.tone-soon .objective-due b { background: #fff3e0; color: var(--amber); }
+.tone-done .objective-due b { background: #e5f7ec; color: var(--green); }
+.objective-due small { color: var(--soft); font-size: 11.5px; }
+
+/* the manager's status switch, as a segmented control */
+body .app .main .weekly-review-focused .objective-control-row { order: 3; }
+body .app .main .weekly-review-focused .objective-status-control { display: flex; flex-direction: column; gap: 10px; align-items: stretch; margin: 0; padding: 0; border: 0; background: transparent; }
+body .app .main .weekly-review-focused .objective-status-actions { display: grid; grid-template-columns: repeat(3, 1fr); gap: 4px; padding: 4px; border-radius: 14px; background: #eef0f4; }
+body .app .main .weekly-review-focused .objective-status-actions .btn { justify-content: center; min-height: 38px; border: 0; border-radius: 11px; background: transparent; box-shadow: none; color: var(--ink); font-weight: 600; opacity: 1; }
+body .app .main .weekly-review-focused .objective-status-actions .btn:disabled { background: #fff; box-shadow: 0 2px 8px rgba(6, 30, 66, .14); color: var(--blue); }
+
+/* 3 steps: big rows with round ticks, nothing struck through */
+body .app .main .weekly-review-focused > .objective-track { order: 4; }
+body .app .main .weekly-review-focused .objective-track-percent { background: #eef4ff; color: var(--blue); }
+body .app .main .weekly-review-focused .objective-track-bar { height: 8px; border-radius: 999px; background: #e8ecf2; }
+body .app .main .weekly-review-focused .objective-track-bar span { border-radius: 999px; background: linear-gradient(90deg, #0a6cff, #35c3ff); transition: width .7s cubic-bezier(.22, 1, .36, 1); }
+body .app .main .weekly-review-focused .objective-check-list { display: flex; flex-direction: column; gap: 8px; margin: 14px 0 0; padding: 0; }
+body .app .main .weekly-review-focused .objective-check-list li { margin: 0; padding: 0; border: 0; list-style: none; }
+body .app .main .weekly-review-focused button.objective-check { display: flex; align-items: flex-start; gap: 13px; box-sizing: border-box; width: 100%; padding: 14px; border: 0; border-radius: 16px; background: #f5f7fa; text-align: left; }
+body .app .main .weekly-review-focused button.objective-check:not([aria-disabled="true"]):hover { background: #eaf1ff; }
+body .app .main .weekly-review-focused .objective-check-box { flex: 0 0 auto; width: 26px; height: 26px; border: 2px solid #c5ceda; border-radius: 50%; background: #fff; }
+body .app .main .weekly-review-focused button.objective-check[aria-checked="true"] { background: #effaf3; }
+body .app .main .weekly-review-focused button.objective-check[aria-checked="true"] .objective-check-box { border-color: var(--green); background: var(--green); color: #fff; }
+body .app .main .weekly-review-focused .objective-check-copy b { color: var(--ink); font-size: 14.5px; font-weight: 600; line-height: 1.4; text-decoration: none; }
+body .app .main .weekly-review-focused button.objective-check[aria-checked="true"] .objective-check-copy b { color: #66756c; font-weight: 500; }
+
+/* 4 brief */
+body .app .main .weekly-review-focused .objective-detail-description { order: 5; }
+body .app .main .weekly-review-focused .objective-detail-description p { max-width: none; margin: 8px 0 0; color: #27313f; font-size: 14.5px; line-height: 1.6; white-space: pre-line; }
+
+/* 5 updates, written like a message */
+body .app .main .weekly-review-focused > .objective-updates { order: 6; }
+body .app .main .weekly-review-focused .objective-update-form textarea { box-sizing: border-box; width: 100%; min-height: 84px; padding: 14px 16px; border: 0; border-radius: 18px; background: #f2f4f8; font-size: 14.5px; resize: vertical; }
+body .app .main .weekly-review-focused :is(.objective-update-form .btn.primary, .objective-upload) { min-height: 40px; padding: 0 20px; border: 0 !important; border-radius: 999px; background: var(--blue) !important; color: #fff !important; font-weight: 650; }
+body .app .main .weekly-review-focused .objective-update-form .btn.primary:disabled { opacity: .4; }
+body .app .main .weekly-review-focused .objective-update-list { display: flex; flex-direction: column; gap: 10px; padding: 0; }
+body .app .main .weekly-review-focused .objective-update-list li { padding: 12px; border: 0; border-radius: 16px; background: #f5f7fa; }
+
+/* then files, projects, people, dates */
+body .app .main .weekly-review-focused > .objective-resources-card { order: 7; }
+body .app .main .weekly-review-focused .objective-resources-head { padding: 0; border: 0; }
+body .app .main .weekly-review-focused .objective-resource { border: 0; border-radius: 14px; background: #f5f7fa; }
+body .app .main .weekly-review-focused .focused-objective-projects { order: 8; }
+body .app .main .weekly-review-focused .focused-objective-project { border: 0; border-radius: 16px; background: #f5f7fa; }
+body .app .main .weekly-review-focused .objective-handed { order: 9; }
+body .app .main .weekly-review-focused .objective-detail-facts { order: 10; display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 12px; }
+body .app .main .weekly-review-focused .objective-progress-summary { order: 11; }
+body .app .main .weekly-review-focused .objective-focus-grid { order: 12; display: grid; grid-template-columns: 1fr; gap: 14px; }
+body .app .main .weekly-review-focused .objective-focus-section { border: 0; box-shadow: none; }
+
+/* the same cards on the other task pages */
+body .app .main .task-detail :is(section, .panel) { border-radius: 20px; }
+
+@media (max-width: 620px) {
+  body .app .main .weekly-review-focused .objective-glance { grid-template-columns: auto minmax(0, 1fr); }
+  body .app .main .weekly-review-focused .objective-due { grid-column: 1 / -1; flex-direction: row; align-items: center; justify-content: space-between; }
+  body .app .main .weekly-review-focused .objective-status-actions { grid-template-columns: 1fr; }
+}
+
+/* the top bar stays one tidy row, also on a phone */
+body .app .main .weekly-review-focused .focused-review-actions { display: flex; flex-wrap: wrap; justify-content: flex-end; gap: 8px; width: auto; margin: 0 0 0 auto; }
+body .app.workspace-shell .main .weekly-review-focused .focused-review-actions .btn { flex: 0 0 auto; width: auto; min-height: 36px; padding: 0 15px; border: 0; border-radius: 999px; background: #fff; box-shadow: 0 2px 10px rgba(10, 30, 60, .12); color: #0a6cff; font-weight: 600; }
+body .app.workspace-shell .main .weekly-review-focused .focused-review-actions .btn.danger { color: #e5372b; }
+body .app .main .weekly-review-focused > .focused-review-nav .back-button { margin: 0; }
+@media (max-width: 620px) {
+  body .app .main .weekly-review-focused > .focused-review-nav > span:not(.objective-remove-confirm) { display: none; }
+  body .app .main .weekly-review-focused > .objective-track, body .app .main .weekly-review-focused > .objective-updates, body .app .main .weekly-review-focused > .objective-resources-card { padding: 16px 14px; }
+  body .app .main .weekly-review-focused .focused-objective-heading h1 { font-size: 21px; }
+}

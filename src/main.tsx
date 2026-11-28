@@ -14,6 +14,9 @@ import "./project-detail-improved.css";
 import "./setup-account.css";
 import "./intern-task-detail.css";
 import "./feedback-conversation.css";
+import "./objective-ios.css";
+// last, so its movement applies on top of every page's own styles
+import "./motion.css";
 
 function Login() {
   const [email, setEmail] = useState("");

@@ -1,4 +1,5 @@
 import crypto from "node:crypto";
+import { renderEmail } from "./email-template.mjs";
 
 const EMAIL_TYPES = new Set([
   "user.created",
@@ -16,12 +17,6 @@ const EMAIL_TYPES = new Set([
 ]);
 
 const validEmail = (value) => /^[^\s@]+@[^\s@]+\.[^\s@]+$/.test(String(value || "").trim());
-const escapeHtml = (value) => String(value ?? "")
-  .replaceAll("&", "&amp;")
-  .replaceAll("<", "&lt;")
-  .replaceAll(">", "&gt;")
-  .replaceAll('"', "&quot;")
-  .replaceAll("'", "&#039;");
 
 export function emailConfiguration() {
   return {
@@ -50,39 +45,15 @@ export function taskUrl(taskId) {
   return `${emailConfiguration().appUrl}/?task=${encodeURIComponent(taskId)}`;
 }
 
-export function renderTransactionalEmail({ title, intro, details = [], ctaLabel, ctaUrl }) {
-  const rows = details.filter((item) => item?.label && item?.value);
-  const text = [
-    title,
-    "",
-    intro,
-    "",
-    ...rows.map(({ label, value }) => `${label}: ${value}`),
-    "",
-    `${ctaLabel}: ${ctaUrl}`,
-    "",
-    "This is an automated notification from Olyxee Ops. Please do not reply to this email. Open Olyxee Ops to take action or respond.",
-  ].join("\n");
-  const htmlRows = rows.map(({ label, value }) => `
-    <tr>
-      <td style="padding:9px 12px;color:#777;font-size:12px;border-bottom:1px solid #eee">${escapeHtml(label)}</td>
-      <td style="padding:9px 12px;color:#171717;font-size:12px;font-weight:600;border-bottom:1px solid #eee">${escapeHtml(value)}</td>
-    </tr>`).join("");
-  const html = `<!doctype html><html><body style="margin:0;background:#f4f4f5;font-family:Arial,sans-serif;color:#171717">
-    <table role="presentation" width="100%" cellspacing="0" cellpadding="0"><tr><td style="padding:32px 14px">
-      <table role="presentation" width="100%" cellspacing="0" cellpadding="0" style="max-width:600px;margin:auto;background:#fff;border:1px solid #ddd;border-radius:14px;overflow:hidden">
-        <tr><td style="padding:22px 24px;border-bottom:1px solid #e5e5e5;font-size:17px;font-weight:800">Olyxee <span style="color:#666">Ops</span></td></tr>
-        <tr><td style="padding:28px 24px">
-          <h1 style="margin:0 0 12px;font-size:23px;line-height:1.25">${escapeHtml(title)}</h1>
-          <p style="margin:0 0 20px;color:#555;font-size:14px;line-height:1.6">${escapeHtml(intro)}</p>
-          ${htmlRows ? `<table role="presentation" width="100%" cellspacing="0" cellpadding="0" style="margin:0 0 22px;border:1px solid #eee;border-radius:10px;overflow:hidden">${htmlRows}</table>` : ""}
-          <a href="${escapeHtml(ctaUrl)}" style="display:inline-block;padding:12px 18px;border-radius:8px;background:#171717;color:#fff;text-decoration:none;font-size:13px;font-weight:700">${escapeHtml(ctaLabel)}</a>
-        </td></tr>
-        <tr><td style="padding:18px 24px;background:#fafafa;color:#888;font-size:11px;line-height:1.5">This is an automated notification from Olyxee Ops. Please do not reply to this email. Open Olyxee Ops to take action or respond.</td></tr>
-      </table>
-    </td></tr></table>
-  </body></html>`;
-  return { html, text };
+export function renderTransactionalEmail(input) {
+  return renderEmail({ ...input, appUrl: emailConfiguration().appUrl });
+}
+
+/** The name to greet someone by, from their Ops account. */
+async function accountName(client, email) {
+  const result = await client.query("SELECT display_name, profile_data FROM public.ops_users WHERE lower(email) = lower($1) LIMIT 1", [email]);
+  const account = result?.rows?.[0];
+  return account?.profile_data?.displayName || account?.display_name || "";
 }
 
 export async function queueTransactionalEmail(client, {
@@ -94,6 +65,10 @@ export async function queueTransactionalEmail(client, {
   details,
   ctaLabel,
   ctaUrl,
+  recipientName,
+  signedBy,
+  closing,
+  stats,
   recipientUserId = null,
   relatedTaskId = null,
   relatedInternshipId = null,
@@ -102,7 +77,8 @@ export async function queueTransactionalEmail(client, {
   if (!EMAIL_TYPES.has(type)) throw new Error(`Unsupported email event: ${type}`);
   if (!validEmail(recipient)) return { queued: false, reason: "invalid_recipient" };
   if (!deduplicationKey) throw new Error("Email deduplication key is required.");
-  const rendered = renderTransactionalEmail({ title, intro, details, ctaLabel, ctaUrl });
+  const name = recipientName || await accountName(client, recipient.trim());
+  const rendered = renderTransactionalEmail({ title, recipientName: name, intro, stats, details, closing, signedBy, ctaLabel, ctaUrl });
   const result = await client.query(`
     INSERT INTO public.email_notifications
       (type, recipient_email, recipient_user_id, related_task_id, related_internship_id,

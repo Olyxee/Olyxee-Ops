@@ -175,3 +175,9 @@ body .workspace-board .ceo-card { padding: 0; display: flex; flex-direction: col
   body .app.workspace-shell .workspace-board-member:has(.workspace-intern-activity) > .workspace-review { grid-area: 2 / 9 / 3 / 13 !important; align-self: stretch !important; height: auto !important; min-height: 250px !important; contain: size; overflow: hidden auto !important; }
   body .app.workspace-shell .workspace-board-member:has(.workspace-intern-activity) > .workspace-review .review-objective-owner { display: none !important; }
 }
+
+/* Where the objective sits under the calendar it is half as wide: the title gets the room, the owner is the picture. */
+@media (min-width: 701px) {
+  body .app.workspace-shell .workspace-board:not(.workspace-board-member):has(.ceo-schedule):not(:has(#workspace-departments)) #workspace-review .review-objective-copy { grid-template-columns: minmax(0, 1fr) !important; }
+  body .app.workspace-shell .workspace-board:not(.workspace-board-member):has(.ceo-schedule):not(:has(#workspace-departments)) #workspace-review .review-objective-owner { display: none !important; }
+}

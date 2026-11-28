@@ -1,0 +1,58 @@
+/* A bell that is hard to miss, and iPhone-like banners and lists. */
+body .app .notification-trigger { position: relative; display: grid; place-items: center; width: 46px; height: 46px; border-radius: 50%; overflow: visible; }
+body .app .notification-trigger.has-unread { background: #fff; color: #111a16; box-shadow: 0 4px 14px rgba(10, 30, 60, .18); }
+body .app .notification-trigger .notification-count { position: absolute; top: -5px; right: -7px; display: grid; place-items: center; box-sizing: border-box; min-width: 25px; height: 25px; padding: 0 6px; border: 2.5px solid #fff; border-radius: 999px; background: #ff3b30; box-shadow: 0 3px 10px rgba(255, 59, 48, .55); color: #fff; font-size: 13px; font-weight: 800; line-height: 1; font-variant-numeric: tabular-nums; }
+
+body .app .notification-popover { box-sizing: border-box; width: min(410px, calc(100vw - 24px)); padding: 0; overflow: hidden; border: 1px solid rgba(255, 255, 255, .9); border-radius: 22px; background: rgba(250, 251, 252, .97); box-shadow: 0 26px 60px rgba(8, 25, 50, .28); font-family: -apple-system, BlinkMacSystemFont, "SF Pro Text", "Segoe UI", system-ui, sans-serif; }
+body .app .notification-popover .notification-head { display: flex; align-items: center; justify-content: space-between; padding: 16px 18px 12px; }
+body .app .notification-popover .notification-head b { display: block; color: #111a16; font-size: 18px; }
+body .app .notification-popover .notification-head span { color: #6f7f78; font-size: 12.5px; }
+body .app .notification-popover .notification-list { display: flex; flex-direction: column; gap: 8px; max-height: min(520px, 68vh); padding: 0 12px 14px; overflow-y: auto; }
+body .app .notification-popover .notification-item { display: flex; align-items: flex-start; gap: 11px; margin: 0; padding: 12px 14px; border: 0; border-radius: 16px; background: #fff; box-shadow: 0 1px 4px rgba(10, 30, 60, .08); }
+body .app .notification-popover .notification-item.is-new { background: #eaf3ff; box-shadow: inset 0 0 0 1px rgba(10, 108, 255, .22); }
+body .app .notification-popover .notification-mark { flex: 0 0 auto; width: 10px; height: 10px; margin-top: 5px; border-radius: 50%; background: #0a6cff; }
+body .app .notification-popover .notification-mark.read { background: #d3dad7; }
+body .app .notification-popover .notification-item b { display: block; color: #111a16; font-size: 14px; font-weight: 650; }
+body .app .notification-popover .notification-item p { margin: 3px 0 4px; color: #3d4c45; font-size: 13px; line-height: 1.42; }
+body .app .notification-popover .notification-item span { color: #7b8983; font-size: 11.5px; }
+
+.notice-banner { position: fixed; z-index: 1090; top: 12px; left: 50%; display: flex; width: min(390px, calc(100vw - 24px)); border: 1px solid rgba(255, 255, 255, .85); border-radius: 22px; background: rgba(250, 251, 252, .94); box-shadow: 0 18px 46px rgba(5, 30, 60, .3); backdrop-filter: blur(22px) saturate(1.6); -webkit-backdrop-filter: blur(22px) saturate(1.6); font-family: -apple-system, BlinkMacSystemFont, "SF Pro Text", "Segoe UI", system-ui, sans-serif; transform: translateX(-50%); animation: greet-in .55s cubic-bezier(.2, .9, .3, 1.15) both; }
+.notice-banner.leaving { animation: greet-out .42s ease-in both; }
+.notice-banner-open { all: unset; box-sizing: border-box; display: flex; flex: 1; align-items: center; gap: 12px; min-width: 0; padding: 12px 4px 12px 14px; cursor: pointer; }
+.notice-banner-open i { display: grid; flex: 0 0 auto; place-items: center; width: 40px; height: 40px; border-radius: 11px; background: #ff3b30; color: #fff; }
+.notice-banner-open > span { display: flex; flex: 1; flex-direction: column; gap: 1px; min-width: 0; text-align: left; }
+.notice-banner small { display: flex; justify-content: space-between; color: #66756e; font-size: 12px; }
+.notice-banner small b { font-weight: 600; }
+.notice-banner small em { font-style: normal; }
+.notice-banner strong { overflow: hidden; color: #111a16; font-size: 14.5px; font-weight: 650; text-overflow: ellipsis; white-space: nowrap; }
+.notice-banner-open > span > span { overflow: hidden; color: #3d4c45; font-size: 13px; text-overflow: ellipsis; white-space: nowrap; }
+.notice-banner-close { all: unset; display: grid; flex: 0 0 auto; place-items: center; width: 38px; color: #8a9892; cursor: pointer; }
+.notice-banner-open:focus-visible, .notice-banner-close:focus-visible { outline: 2px solid #0a6cff; outline-offset: -2px; border-radius: 20px; }
+
+/* The Organisation chart button: a card you want to tap. */
+body .app button.org-chart-card { display: inline-flex; align-items: center; gap: 12px; min-width: 270px; padding: 10px 14px 10px 10px; border: 1px solid #e6ebf0; border-radius: 18px; background: #fff; box-shadow: 0 6px 18px rgba(10, 30, 60, .1); color: #111a16; font-family: -apple-system, BlinkMacSystemFont, "SF Pro Text", "Segoe UI", system-ui, sans-serif; text-align: left; cursor: pointer; }
+body .app button.org-chart-card:hover { border-color: #cfe0ff; box-shadow: 0 12px 28px rgba(10, 60, 140, .18); translate: 0 -2px; }
+.org-chart-card-icon { display: grid; flex: 0 0 auto; place-items: center; width: 42px; height: 42px; border-radius: 13px; background: linear-gradient(145deg, #ffb340, #ff6a00); box-shadow: 0 5px 12px rgba(255, 106, 0, .35); color: #fff; }
+.org-chart-card-text { display: flex; flex: 1; flex-direction: column; gap: 1px; }
+.org-chart-card-text b { font-size: 14.5px; font-weight: 650; }
+.org-chart-card-text small { color: #6f7f78; font-size: 12px; font-weight: 500; }
+.org-chart-card > svg { color: #a9b4bd; }
+
+@media (prefers-reduced-motion: no-preference) {
+  body .app .notification-trigger.has-unread > svg { transform-origin: 50% 3px; animation: bell-ring 4.5s ease-in-out 1s infinite; }
+  body .app .notification-trigger .notification-count { animation: count-pop .5s cubic-bezier(.34, 1.6, .5, 1) backwards, count-pulse 2s ease-out 1s infinite; }
+  .org-chart-card-icon { transition: scale .45s cubic-bezier(.34, 1.45, .5, 1), rotate .45s cubic-bezier(.34, 1.45, .5, 1); }
+  .org-chart-card > svg { transition: translate .4s cubic-bezier(.34, 1.45, .5, 1); }
+  .org-chart-card:hover .org-chart-card-icon { scale: 1.08; rotate: -6deg; }
+  .org-chart-card:hover > svg { translate: 4px 0; }
+}
+@keyframes bell-ring { 0%, 18%, 100% { rotate: 0deg; } 3% { rotate: 18deg; } 6% { rotate: -15deg; } 9% { rotate: 11deg; } 12% { rotate: -7deg; } 15% { rotate: 3deg; } }
+@keyframes count-pop { from { scale: .2; } }
+@keyframes count-pulse { 0% { box-shadow: 0 0 0 0 rgba(255, 59, 48, .6); } 70%, 100% { box-shadow: 0 0 0 10px rgba(255, 59, 48, 0); } }
+
+.org-chart-card-icon.functions { background: linear-gradient(145deg, #7d6bff, #4b2fd6); box-shadow: 0 5px 12px rgba(75, 47, 214, .35); }
+
+/* On a phone the list spans the screen under the top bar. */
+@media (max-width: 620px) {
+  body .app.workspace-shell .notification-popover { position: fixed; top: 68px; right: 12px; left: 12px; width: auto; }
+}

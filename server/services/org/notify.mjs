@@ -21,7 +21,11 @@ export function createOrgNotifier({ appPool, loadPeople, appUrl }) {
         recipient: person.email,
         recipientUserId: account.rows[0]?.id ?? null,
         subject: isSubject ? "Your role or reporting line was updated" : `Team update: ${subject?.name || "a team member"}`,
-        intro: isSubject ? "An update was made to your role or reporting line in Olyxee Ops." : "A change was made to a team you work with in Olyxee Ops.",
+        recipientName: person.name,
+        intro: isSubject
+          ? "I am writing to let you know that your role or reporting line has been updated. The change is set out below."
+          : `I wanted to keep you informed of a change affecting ${subject?.name || "a colleague"} in a team you work with.`,
+        signedBy: actor.name,
         details,
         ctaLabel: "Open Olyxee Ops",
         ctaUrl: appUrl,

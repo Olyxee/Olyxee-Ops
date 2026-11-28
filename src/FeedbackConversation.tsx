@@ -1,8 +1,9 @@
 import { useMemo, useState } from "react";
-import { ArrowLeft, ArrowUpRight, Check } from "lucide-react";
+import { ArrowUpRight, Check } from "lucide-react";
 import Github from "./GithubIcon";
 import type { Task, TaskActivity, TaskUpdate, User } from "./data";
 import { feedbackConversation } from "../shared/feedback-conversation.mjs";
+import { BackButton } from "./BackButton";
 
 type FeedbackResponseStatus = "In progress" | "Resolved";
 type SavedResponse = { update: TaskUpdate; activity: TaskActivity };
@@ -50,7 +51,7 @@ export default function FeedbackConversation({ task, feedbackId, user, repositor
   };
 
   return <div className="feedback-conversation">
-    <button className="feedback-back" type="button" onClick={onBack}><ArrowLeft size={15} /> Back to Home</button>
+    <BackButton className="feedback-back" onClick={onBack} label="Back to Home" />
     {!thread.feedback ? <p className="feedback-unavailable">This feedback is no longer available.</p> : <>
       <header className="feedback-conversation-head">
         <div><span className="feedback-conversation-label">Manager feedback</span><h1>{task.title}</h1><p>{task.project}</p></div>

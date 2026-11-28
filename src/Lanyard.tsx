@@ -8,6 +8,9 @@ const WIDTH = 190, RIBBON = 28, SPREAD = 62, REPEAT = 92;
 
 /** How far the strap must rise above its own space to start at the bottom of the navigation bar. */
 function reachFrom(element: HTMLElement) {
+  // in the card viewer the strap comes down from the top of the screen
+  const viewer = element.closest(".card-viewer");
+  if (viewer) return Math.max(0, Math.round((element.closest(".idc") || element).getBoundingClientRect().top - viewer.getBoundingClientRect().top) + 3);
   const tabs = document.querySelector<HTMLElement>(".intern-nav");
   const bar = document.querySelector<HTMLElement>(".workspace-topbar");
   // measured from the card's own space, which does not move while the card swings

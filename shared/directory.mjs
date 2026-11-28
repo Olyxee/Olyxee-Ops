@@ -8,7 +8,8 @@ const latest = (...times) => times.filter(Boolean).sort((a, b) => (Date.parse(b)
 
 /** `full` are the people the viewer may see completely; everyone else who is current appears as a directory entry. */
 export function withDirectory(everyone, full, { activity = false } = {}) {
-  const fields = activity ? [...DIRECTORY_FIELDS, "lastSeenAt"] : DIRECTORY_FIELDS;
+  // managers and administrators also see last activity, and the country shown on a colleague's card
+  const fields = activity ? [...DIRECTORY_FIELDS, "lastSeenAt", "countryCode"] : DIRECTORY_FIELDS;
   const known = new Set(full.map((person) => person.id));
   const others = everyone
     .filter((person) => !known.has(person.id) && isCurrent(person))
@@ -30,6 +31,24 @@ export function closeColleagues(me, people, { unassigned = "Unassigned" } = {}) 
       || Boolean(me.department && me.department !== unassigned && person.department === me.department)
     ))
     .sort((a, b) => rank(a) - rank(b) || String(a.name).localeCompare(String(b.name)));
+}
+
+/**
+ * Whose ID card someone may open (administrators aside): their own, the people they work closely with, and the members
+ * of any team they lead. `led` is a set of person ids.
+ */
+export function cardCircle(me, people, led = new Set()) {
+  if (!me) return new Set();
+  return new Set([me.id, ...closeColleagues(me, people).map((person) => person.id), ...led]);
+}
+
+/** The same people list, with ID-card details (company ID, country) kept only for those in `circle`. */
+export function withoutCardDetails(people, circle) {
+  return people.map((person) => {
+    if (circle.has(person.id)) return person;
+    const { employeeNumber, countryCode, ...rest } = person;
+    return rest;
+  });
 }
 
 /**

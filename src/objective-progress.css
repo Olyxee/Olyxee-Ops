@@ -80,3 +80,11 @@
 .objective-files-editor li button:hover { background: #e8ece9; color: #b3261e; }
 .objective-files-add { justify-self: start; display: inline-flex; align-items: center; gap: 8px; cursor: pointer; }
 .objective-files-add.disabled { opacity: .6; cursor: default; }
+
+/* An intern's task page: no struck-through steps and no ruled lines between things. */
+body .weekly-review-page.intern-task-view .objective-track li b { text-decoration: none !important; }
+body .weekly-review-page.intern-task-view .objective-track li,
+body .weekly-review-page.intern-task-view .objective-updates li,
+body .weekly-review-page.intern-task-view .focused-objective-heading,
+body .weekly-review-page.intern-task-view .focused-objective-projects,
+body .weekly-review-page.intern-task-view .objective-resources-head { border-top: 0 !important; border-bottom: 0 !important; }

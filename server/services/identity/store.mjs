@@ -1,6 +1,7 @@
 import crypto from "node:crypto";
 import { OrgError } from "../org/plan.mjs";
-import { checkNationalId, companyNumber } from "../../../shared/national-id.mjs";
+import { checkNationalId } from "../../../shared/national-id.mjs";
+import { companyNumber } from "./number.mjs";
 import { COUNTRY_CHOICES } from "../../../shared/countries.mjs";
 
 // Each person registers their national ID once and is issued a company ID. The national number itself is NOT stored:
@@ -49,10 +50,10 @@ export async function registerIdentity(db, { email, countryCode, idNumber, secre
   if ((await db.query("SELECT 1 FROM public.person_identity WHERE id_fingerprint = $1", [fingerprint])).rows.length) {
     throw new OrgError("That ID number is already registered to another account. Contact an administrator.", 409, "duplicate");
   }
-  // two people registering at the same moment can pick the same running number; the unique rule rejects one, which retries
+  // a taken number (or two people registering at once) is refused by the unique rules, and another is worked out
   for (let attempt = 0; ; attempt += 1) {
     const serial = Number((await db.query("SELECT coalesce(max(serial), 0) + 1 AS next FROM public.person_identity")).rows[0].next);
-    const number = companyNumber(country, now.getUTCFullYear(), serial);
+    const number = companyNumber({ secret, fingerprint, issuedAt: now, attempt });
     try {
       await db.query(
         "INSERT INTO public.person_identity (email, country_code, id_last4, id_fingerprint, serial, company_number) VALUES ($1,$2,$3,$4,$5,$6)",
@@ -60,7 +61,25 @@ export async function registerIdentity(db, { email, countryCode, idNumber, secre
       );
       return { countryCode: country, companyNumber: number, last4: checked.value.slice(-4) };
     } catch (error) {
-      if (error?.code !== "23505" || attempt >= 3) throw error;
+      if (error?.code !== "23505" || attempt >= 5) throw error;
     }
   }
+}
+
+/** Replaces numbers issued in the earlier, guessable format (OLX-ZA-26-0001), keeping each person's issue day. */
+export async function reissueLegacyNumbers(db, { secret }) {
+  if (!secret || !(await tableExists(db))) return 0;
+  const { rows } = await db.query("SELECT email, id_fingerprint, created_at FROM public.person_identity WHERE company_number LIKE 'OLX-%'");
+  for (const row of rows) {
+    for (let attempt = 0; ; attempt += 1) {
+      try {
+        await db.query("UPDATE public.person_identity SET company_number = $2 WHERE email = $1 AND company_number LIKE 'OLX-%'",
+          [row.email, companyNumber({ secret, fingerprint: row.id_fingerprint, issuedAt: new Date(row.created_at), attempt })]);
+        break;
+      } catch (error) {
+        if (error?.code !== "23505" || attempt >= 5) throw error;
+      }
+    }
+  }
+  return rows.length;
 }
