@@ -645,7 +645,7 @@ app.get("/api/people", requireAuth, requireAccount, async (request, response) =>
     // Everyone can find everyone (name, email, title, function); full records stay limited as above.
     // Recently signed-in people come first.
     const activity = new Map(people.map((person) => [person.id, Math.max(onlinePresence.get(person.id) || 0, Date.parse(person.lastSeenAt) || 0, Date.parse(person.lastLoginAt) || 0)]));
-    return response.json({ connected: true, source: "Supabase", people: orderByRecentActivity(withDirectory(people, visiblePeople), activity) });
+    return response.json({ connected: true, source: "Supabase", people: orderByRecentActivity(withDirectory(people, visiblePeople, { activity: ["Superadmin", "Admin", "Manager"].includes(role) }), activity) });
   } catch (error) {
     console.error("People query failed:", error instanceof Error ? error.message : "Unknown error");
     return response.status(503).json({ error: "Live people records are temporarily unavailable." });

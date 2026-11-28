@@ -6,11 +6,12 @@ export const DIRECTORY_FIELDS = ["id", "name", "email", "position", "department"
 const isCurrent = (person) => person.active !== false && person.accountStatus !== "Suspended";
 
 /** `full` are the people the viewer may see completely; everyone else who is current appears as a directory entry. */
-export function withDirectory(everyone, full) {
+export function withDirectory(everyone, full, { activity = false } = {}) {
+  const fields = activity ? [...DIRECTORY_FIELDS, "lastSeenAt"] : DIRECTORY_FIELDS;
   const known = new Set(full.map((person) => person.id));
   const others = everyone
     .filter((person) => !known.has(person.id) && isCurrent(person))
-    .map((person) => ({ ...Object.fromEntries(DIRECTORY_FIELDS.filter((field) => person[field] !== undefined).map((field) => [field, person[field]])), directoryOnly: true }));
+    .map((person) => ({ ...Object.fromEntries(fields.filter((field) => person[field] !== undefined).map((field) => [field, person[field]])), directoryOnly: true }));
   return [...full, ...others];
 }
 

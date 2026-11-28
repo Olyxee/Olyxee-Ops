@@ -16,6 +16,12 @@ test("everyone appears, but private details stay with those who could already se
   }
 });
 
+test("managers also get the last-active time, still without private details", () => {
+  const [, entry] = withDirectory([person("me"), person("far")], [person("me")], { activity: true });
+  assert.equal(entry.lastSeenAt, "x");
+  assert.equal("contactDetails" in entry, false);
+});
+
 test("someone already fully visible is not duplicated, even when inactive", () => {
   const gone = person("gone", { accountStatus: "Suspended" });
   assert.deepEqual(withDirectory([gone], [gone]), [gone]);
