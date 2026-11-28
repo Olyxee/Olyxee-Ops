@@ -71,3 +71,9 @@
 .objective-project-icon.small .project-logo { border-radius: 9px; }
 .task-title-cell { display: flex; align-items: center; gap: 12px; }
 
+
+/* Create looks off when it is off, and the form says what it is waiting for. */
+body .app .objective-modal .modal-foot { flex-wrap: wrap; align-items: center; }
+body .app .objective-modal .obj-missing { margin-right: auto; color: #b25e00; font-size: 13px; font-weight: 600; text-align: left; }
+body .app.workspace-shell .objective-modal .modal-foot .btn.primary:disabled { border-color: #d5dae1 !important; background: #d5dae1 !important; color: #7b8491 !important; cursor: not-allowed; opacity: 1; }
+@media (max-width: 620px) { body .app .objective-modal .obj-missing { flex: 1 0 100%; margin: 0 0 4px; } }
