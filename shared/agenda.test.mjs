@@ -1,6 +1,6 @@
 import assert from "node:assert/strict";
 import test from "node:test";
-import { agendaSubtitle, buildAgenda, dueReminders, eventsByDate, monthGrid, whenLabel } from "./agenda.mjs";
+import { agendaSubtitle, buildAgenda, dueReminders, eventsByDate, monthGrid, whenLabel, agendaEvents, weekStart } from "./agenda.mjs";
 
 const NOW = new Date("2026-11-10T10:00:00");           // Tuesday, 10:00 local
 let n = 0;
@@ -76,4 +76,14 @@ test("the month grid starts on Monday, covers six weeks, and groups events by da
   assert.equal(byDate.get("2026-11-10").length, 2);
   assert.equal(whenLabel("2026-11-10", "2026-11-10"), "Today");
   assert.equal(whenLabel("2026-11-12", "2026-11-10"), "Thu 12 Nov");
+});
+
+test("the agenda lists repeating meetings only for the week selected on the calendar", () => {
+  const meeting = (date) => ({ id: `m-${date}`, date, recurring: true });
+  const events = [meeting("2026-11-27"), meeting("2026-12-02"), meeting("2026-12-04"), meeting("2026-12-11"), { id: "one-off", date: "2027-01-15" }];
+  assert.equal(weekStart("2026-11-30"), "2026-11-30");
+  assert.equal(weekStart("2026-12-06"), "2026-11-30", "Sunday belongs to the week that started on Monday");
+  assert.deepEqual(agendaEvents(events, "2026-11-28").map((item) => item.id), ["m-2026-11-27", "one-off"]);
+  assert.deepEqual(agendaEvents(events, "2026-12-01").map((item) => item.id), ["m-2026-12-02", "m-2026-12-04", "one-off"]);
+  assert.deepEqual(agendaEvents(events, "2026-12-11").map((item) => item.id), ["m-2026-12-11", "one-off"]);
 });

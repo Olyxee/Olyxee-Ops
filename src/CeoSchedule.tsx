@@ -1,6 +1,6 @@
 import { useCallback, useEffect, useMemo, useRef, useState } from "react";
 import { Bell, Check, ChevronLeft, ChevronRight, Plus } from "lucide-react";
-import { KIND_LABELS, REMINDER_LABELS, agendaSubtitle, buildAgenda, dueReminders, eventsByDate, localDay, monthGrid, shortDate } from "../shared/agenda.mjs";
+import { KIND_LABELS, REMINDER_LABELS, agendaEvents, agendaSubtitle, buildAgenda, dueReminders, eventsByDate, localDay, monthGrid, shortDate } from "../shared/agenda.mjs";
 import "./ceo-schedule.css";
 
 /* The CEO's personal calendar and agenda, in the spirit of Apple's Calendar and Reminders. One list of saved events feeds
@@ -95,8 +95,10 @@ export function useCeoSchedule(flash: (message: string) => void) {
     try { await send(`/api/me/calendar/events/${id}`, "DELETE"); } catch (problem) { setEvents(snapshot); throw problem; }
   };
 
-  const agenda = useMemo(() => buildAgenda(events, now), [events, now]);
-  const everything = useMemo(() => buildAgenda(events, now, { includeCompleted: true }), [events, now]);
+  // The day picked on the calendar (today until another is chosen) decides which week of repeating meetings is listed.
+  const [selected, setSelected] = useState(today);
+  const agenda = useMemo(() => buildAgenda(agendaEvents(events, selected), now), [events, now, selected]);
+  const everything = useMemo(() => buildAgenda(agendaEvents(events, selected), now, { includeCompleted: true }), [events, now, selected]);
   const reminders = useMemo(() => new Set(dueReminders(events, now).map((event: CeoEvent) => event.id)), [events, now]);
   useEffect(() => {
     for (const event of dueReminders(events, now) as CeoEvent[]) {
@@ -107,7 +109,7 @@ export function useCeoSchedule(flash: (message: string) => void) {
   }, [events, now, flash]);
 
   const changeStandup = async (next: Standup) => { await send("/api/me/calendar/standup", "PUT", next); await load(); };
-  return { standup, changeStandup, report: flash, events, status, cursor, setCursor, now, today, agenda, everything, reminders, save, remove, byDate: useMemo(() => eventsByDate(events), [events]) };
+  return { selected, setSelected, standup, changeStandup, report: flash, events, status, cursor, setCursor, now, today, agenda, everything, reminders, save, remove, byDate: useMemo(() => eventsByDate(events), [events]) };
 }
 type Schedule = ReturnType<typeof useCeoSchedule>;
 const WEEKDAYS = ["Sunday", "Monday", "Tuesday", "Wednesday", "Thursday", "Friday", "Saturday"];
@@ -131,7 +133,7 @@ function StandupSheet({ s, onClose }: { s: Schedule; onClose: () => void }) {
 const Unavailable = ({ status }: { status: Schedule["status"] }) => <div className="ceo-state"><strong>{status === "error" ? "Couldn’t load" : status === "loading" ? "Loading…" : "Not available yet"}</strong><span>{status === "error" ? "Check your connection and try again." : status === "loading" ? "" : "Your calendar becomes available once the calendar update has been applied."}</span></div>;
 
 function CalendarCard({ s, onOpen, onAdd, onStandup }: { s: Schedule; onOpen: (event: CeoEvent) => void; onAdd: (date: string) => void; onStandup: () => void }) {
-  const [selected, setSelected] = useState(s.today);
+  const { selected, setSelected } = s;
   const grid = monthGrid(s.cursor.year, s.cursor.month);
   const step = (delta: number) => s.setCursor(({ year, month }) => { const date = new Date(year, month + delta, 1); return { year: date.getFullYear(), month: date.getMonth() }; });
   const dayEvents = s.byDate.get(selected) || [];

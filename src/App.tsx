@@ -146,7 +146,11 @@ const lastActivityLabel=(value?:string|number)=>{
 // A team lead (someone who leads a team but not a whole function) sees only the weekly objectives of their own team.
 // App sets this each render; null means no extra limit.
 let objectiveScope:{owner:string;refs:Set<string>;teamIds:Set<string>}|null=null;
+// Someone who leads no function or team works from the objectives handed to them. App sets this each render.
+let ownObjectivesOnly:string|null=null;
+const isOwnObjective=(objective:WeeklyObjective,ref:string)=>(objective.assigneeIds||[]).includes(ref)||objective.managerId===ref||objective.teamLeadId===ref;
 const objectivesForUser=(objectives:WeeklyObjective[],user:User,team:User[])=>{
+  if(ownObjectivesOnly===user.id)return objectives.filter(objective=>isOwnObjective(objective,user.id)&&(objective.status!=="Complete"||(objective.assigneeIds||[]).includes(user.id)));
   // The CEO sees the major objectives: those owned by the people who report directly to them. With no direct links, everything.
   // Work the CEO has handed to people is always theirs to follow, on top of the major objectives of their direct reports.
   if(accessOf(user)==="Superadmin"){const major=majorObjectives(objectives,team.filter(person=>person.reportsTo===user.id&&person.active!==false).map(person=>person.id));const own=objectives.filter(objective=>objective.managerId===user.id||objective.createdBy===user.id||(objective.assigneeIds||[]).length>0);return [...new Map([...major,...own].map(objective=>[objective.id,objective])).values()]}
@@ -276,7 +280,7 @@ function WorkspaceApp(){
     const displayedStaffStatuses=useMemo<StaffStatus[]>(()=>team.map(person=>{const saved=staffStatuses.find(status=>status.userId===person.id);const online=onlineUserIds.includes(person.id);const away=isOutOfOffice(saved,todayKey(new Date()));return{userId:person.id,outUntil:away?saved?.outUntil:undefined,availability:away?"Out of office":online?(saved?.availability==="Busy"?"Busy":"Available"):"Offline",start:saved?.start||"09:00",end:saved?.end||"17:30",note:saved?.note||"",updatedAt:saved?.updatedAt||""}}),[team,staffStatuses,onlineUserIds]);
     const activeStatus=displayedStaffStatuses.find(status=>status.userId===active.id); const can=(action:string)=>isAdmin(active)||(isManager(active)&&["task","review","person"].includes(action));
    const managerHealthNotice=useMemo<Notice|null>(()=>{
-     if(!isManager(active)||!active.department||active.department===UNASSIGNED_DEPARTMENT)return null;
+     if(!isManager(active)||!leadsAUnit(fx.functions,active.id)||!active.department||active.department===UNASSIGNED_DEPARTMENT)return null;
      const departmentWork=tasks.filter(task=>taskDepartments(task).includes(active.department)&&task.status!=="Cancelled");
      const reviewTask=departmentWork.find(task=>task.status==="Submitted for Review");
      const blockedTask=departmentWork.find(task=>task.status==="Blocked");
@@ -285,10 +289,11 @@ function WorkspaceApp(){
      const recentCompletion=departmentWork.some(task=>task.completedAt&&Date.now()-new Date(task.completedAt).getTime()<8*60*60*1000);
      if(departmentWork.length&&!recentCompletion){const id=`health-momentum-${active.department}`;return{id,userId:active.id,title:`Build momentum in ${active.department}`,body:`No work has been completed in the last 8 hours. Review active work or create the next priority task.`,read:seenLiveNotices.includes(id),time:"Live"}}
      return null;
-   },[active.id,active.department,active.role,tasks,seenLiveNotices]);
+   },[active.id,active.department,active.role,tasks,seenLiveNotices,fx.functions]);
    const activeNotices=[...(managerHealthNotice?[managerHealthNotice]:[]),...notices.filter(item=>item.userId===active.id&&item.id!==managerHealthNotice?.id)];
    const availableDepartments=departmentsData;
   const intern=employmentOf(active)==="Intern";
+  ownObjectivesOnly=fx.ready&&!isAdmin(active)&&!leadsAUnit(fx.functions,active.id)?active.id:null;
   {const ledUnits=fx.functions.flatMap(fn=>[fn,...fn.specialisations]).filter(unit=>unit.leader?.ref===active.id);const leadsWhole=fx.functions.some(fn=>fn.leader?.ref===active.id);
    objectiveScope=!leadsWhole&&ledUnits.length&&accessOf(active)!=="Superadmin"?{owner:active.id,refs:new Set([active.id,...ledUnits.flatMap(unit=>unit.memberRefs)]),teamIds:new Set(ledUnits.map(unit=>unit.id))}:null}
    const hasObjectives=objectives.some(objective=>(objective.assigneeIds||[]).includes(active.id)||objective.managerId===active.id||objective.teamLeadId===active.id);
@@ -456,6 +461,8 @@ function ProfilePopover({person,status,open,onToggle,onSettings,onSwitch}:{perso
 function CompactDepartmentHealthChart({curve,label,noTasks=false}:{curve:DepartmentHealthPoint[];label:string;noTasks?:boolean}){
   return <DepartmentTrendChart curve={curve} label={label} noTasks={noTasks} compact/>;
 }
+// Performance of a function or team is for the people who lead it (and administrators), not for every manager in it.
+const leadsAUnit=(functions:FunctionInfo[],ref:string)=>functions.some(fn=>[fn,...fn.specialisations].some(unit=>unit.leader?.ref===ref));
 function UnifiedWorkspace({functions,ceoSchedule,flash,user,team,statuses,tasks,allTasks,projectsData,departmentsData,objectives,can,onOpen,onFeedback,onProject,onDepartment,onModal,onEditObjective,onManage,onView,onObjective}:{functions:FunctionInfo[];ceoSchedule:boolean;flash:(message:string)=>void;user:User;team:User[];statuses:StaffStatus[];tasks:Task[];allTasks:Task[];projectsData:Project[];departmentsData:[string,string,string][];objectives:WeeklyObjective[];can:(x:string)=>boolean;onOpen:(id:string)=>void;onFeedback:(taskId:string,feedbackId:string)=>void;onProject:(id:string)=>void;onDepartment:(department:string)=>void;onModal:(x:"task"|"person"|"blocker"|"project"|"objective"|"department"|null)=>void;onEditObjective:(objective:WeeklyObjective)=>void;onManage:(user:User)=>void;onView:(view:View)=>void;onObjective:(id:string)=>void}){
    const [healthNow,setHealthNow]=useState(()=>Date.now());
    useEffect(()=>setHealthNow(Date.now()),[allTasks]);
@@ -481,7 +488,9 @@ function UnifiedWorkspace({functions,ceoSchedule,flash,user,team,statuses,tasks,
    const ledFunction=isManager(user)?functions.find(fn=>fn.leader?.ref===user.id&&fn.specialisations.length>0):undefined;
    const teamRows=useMemo(()=>ledFunction?teamWeeklyPerformance(ledFunction.specialisations.map(spec=>({name:spec.name,leaderName:spec.leader?.name,leaderRef:spec.leader?.ref,memberRefs:spec.memberRefs,description:spec.description})),allTasks,healthNow) as DepartmentMarketRow[]:[],[ledFunction,allTasks,healthNow]);
    const showTeams=teamRows.length>0;
-   const classicManager=isManager(user)&&!showTeams;
+    const classicManager=isManager(user)&&!showTeams;
+   const showPerformance=isAdmin(user)||leadsAUnit(functions,user.id);
+   const personalObjectives=!showPerformance;
    const managerFeedback=tasks.flatMap(task=>(task.updates||[]).filter(isManagerFeedback).map(update=>({task,update}))).sort((a,b)=>new Date(b.update.createdAt).getTime()-new Date(a.update.createdAt).getTime());
   const departmentHead=isManager(user)&&user.department&&user.department!==UNASSIGNED_DEPARTMENT;
    const departmentTasks=allTasks.filter(task=>taskDepartments(task).includes(user.department)&&task.status!=="Cancelled");
@@ -525,7 +534,7 @@ function UnifiedWorkspace({functions,ceoSchedule,flash,user,team,statuses,tasks,
      </div>
      {accessOf(user)!=="Member"&&<div className="workspace-stack workspace-stack-operations">
     {peopleCard}
-     <section id="workspace-departments" className={`workspace-card workspace-departments${classicManager?"":" fn-card"}`}>
+     {showPerformance&&<section id="workspace-departments" className={`workspace-card workspace-departments${classicManager?"":" fn-card"}`}>
        {classicManager?<><div className="workspace-card-head">
           <div><span className={`workspace-icon teal${isManager(user)?` department-identity-icon ${departmentTone(user.department)}`:""}`}>{isManager(user)?<DepartmentIcon department={user.department} size={17}/>:<Building2 size={17}/>}</span><span><b>{isManager(user)?"Function health":accessOf(user)==="Superadmin"?(homeDepartmentRows.length?`Top ${homeDepartmentRows.length} functions`:"Functions"):"Functions"}</b>{!isManager(user)&&<small className="workspace-department-period">This week · compared with the same point last week</small>}</span></div>
          <span className="workspace-head-actions">{isAdmin(user)&&<button onClick={()=>onModal("department")}><Plus size={14}/> New</button>}<button onClick={()=>isManager(user)?onDepartment(user.department):onView("Functions")}>{isManager(user)?"View function":"View all"} <ChevronRight size={13}/></button></span>
@@ -542,13 +551,13 @@ function UnifiedWorkspace({functions,ceoSchedule,flash,user,team,statuses,tasks,
            })}
            {!showTeams&&!homeDepartmentRows.length&&<div className="workspace-empty">No functions to rank.</div>}
          </div>}
-     </section>
+     </section>}
     </div>}
       {(accessOf(user)!=="Member"||scopedObjectives.length>0)&&<section id="workspace-review" className="workspace-card workspace-review workspace-review-home">
-        <div className="workspace-card-head review-home-head"><div><span className="workspace-icon review-home-icon"><FileCheck2 size={17}/></span><span className="review-home-title"><b>Weekly review</b><small>{scopedObjectives.length} {scopedObjectives.length===1?"objective":"objectives"}{accessOf(user)==="Superadmin"?" across all functions":user.department&&user.department!==UNASSIGNED_DEPARTMENT?` for ${user.department}`:""}</small></span></div><span className="workspace-head-actions"><button onClick={()=>onView("Weekly Review")}>View all <ChevronRight size={13}/></button>{(isAdmin(user)||isManager(user))&&<button onClick={()=>onModal("objective")}><Plus size={14}/> Add objective</button>}</span></div>
+        <div className="workspace-card-head review-home-head"><div><span className="workspace-icon review-home-icon"><FileCheck2 size={17}/></span><span className="review-home-title"><b>{personalObjectives?"Weekly objectives":"Weekly review"}</b><small>{scopedObjectives.length} {scopedObjectives.length===1?"objective":"objectives"}{personalObjectives?" assigned to you":accessOf(user)==="Superadmin"?" across all functions":user.department&&user.department!==UNASSIGNED_DEPARTMENT?` for ${user.department}`:""}</small></span></div><span className="workspace-head-actions"><button onClick={()=>onView("Weekly Review")}>View all <ChevronRight size={13}/></button>{!personalObjectives&&(isAdmin(user)||isManager(user))&&<button onClick={()=>onModal("objective")}><Plus size={14}/> Add objective</button>}</span></div>
         <div className="review-home-objective-list">
              {scopedObjectives.slice(0,2).map(objective=>{const responsible=objectivePeople(objective);const owner=team.find(person=>person.id===objective.managerId);return <div className={`review-objective-row review-objective-${objective.status.toLowerCase().replace(/\s+/g,"-")}`} key={objective.id}><button type="button" className="review-objective-open" onClick={()=>onObjective(objective.id)} aria-label={`Open objective ${objective.title}, ${owner?.department||"unassigned"} function`}>{(()=>{const project=projectOfObjective(objective,projectsData);return project?<span className="review-objective-marker objective-project-icon" title={project.name}><ProjectLogo project={project} size={36}/></span>:<span className={`review-objective-marker department-identity-icon ${departmentTone(owner?.department)}`} title={owner?.department||"Unassigned function"}><DepartmentIcon department={owner?.department} size={19}/></span>})()}<span className="review-objective-copy"><b>{objective.title}</b><span className="review-objective-details"><i className={`review-objective-priority priority-${objective.priority.toLowerCase()}`}>{objective.priority}</i><small>Due {objective.dueDate}</small></span>{owner&&<span className="review-objective-owner"><span className="review-objective-owner-avatar"><Avatar person={owner} size={24}/></span><span><small>Owner</small><strong>{owner.name}</strong></span></span>}</span><span className="review-objective-meta">{responsible.length>0&&<span className="review-objective-people" aria-label={`Responsible: ${responsible.map(person=>person.name).join(", ")}`}>{responsible.slice(0,3).map(person=><span key={person.id} title={person.name}><Avatar person={person} size={29}/></span>)}</span>}<span className="workspace-objective-state">{objective.status}</span><ChevronRight className="review-objective-chevron" size={16}/></span></button>{(accessOf(user)==="Superadmin"||objective.managerId===user.id)&&<button type="button" className="review-objective-edit" aria-label={`Edit ${objective.title}`} title="Edit objective" onClick={()=>onEditObjective(objective)}><Pencil size={14}/></button>}</div>})}
-          {!scopedObjectives.length&&<div className="review-home-empty">{accessOf(user)==="Superadmin"?"No weekly objectives have been created yet.":"No weekly objectives assigned."}</div>}
+          {!scopedObjectives.length&&<div className="review-home-empty">{accessOf(user)==="Superadmin"?"No weekly objectives have been created yet.":personalObjectives?"Nothing has been assigned to you yet.":"No weekly objectives assigned."}</div>}
        </div>
      </section>}
   </div>

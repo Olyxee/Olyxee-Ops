@@ -11,6 +11,19 @@ const MONTHS = ["Jan", "Feb", "Mar", "Apr", "May", "Jun", "Jul", "Aug", "Sep", "
 const WEEKDAYS = ["Sun", "Mon", "Tue", "Wed", "Thu", "Fri", "Sat"];
 const parseDay = (day) => new Date(`${day}T00:00:00`);
 
+/** The Monday that starts the week of a day (YYYY-MM-DD). */
+export function weekStart(day) {
+  const date = parseDay(day);
+  date.setDate(date.getDate() - ((date.getDay() + 6) % 7));
+  return localDay(date);
+}
+
+/**
+ * Repeating meetings would fill the agenda for months ahead, so the agenda lists only those in one week: the week of
+ * the day selected on the calendar (this week until another is chosen). One-off events are always listed.
+ */
+export const agendaEvents = (events, selectedDay) => events.filter((event) => !event.recurring || weekStart(event.date) === weekStart(selectedDay));
+
 export function shortDate(day) {
   const date = parseDay(day);
   return `${WEEKDAYS[date.getDay()]} ${date.getDate()} ${MONTHS[date.getMonth()]}`;
