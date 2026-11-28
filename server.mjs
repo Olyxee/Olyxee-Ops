@@ -39,7 +39,7 @@ import { assignableByLeader, leadsTeamOnProject, objectiveOwnersFor, peopleLedBy
 import { registerPersonalCalendarRoutes } from "./server/services/personal-calendar/routes.mjs";
 import { registerIdentityRoutes } from "./server/services/identity/routes.mjs";
 import { objectiveProjectIds } from "./shared/member-projects.mjs";
-import { identitiesByEmail, identityFor, reissueLegacyNumbers } from "./server/services/identity/store.mjs";
+import { identitiesByEmail, identityFor, reissueNumbers } from "./server/services/identity/store.mjs";
 import { createPeopleLoader } from "./server/services/org/people-source.mjs";
 import { recordNewPerson, endPersonOrg, currentResponsibilities } from "./server/services/org/lifecycle.mjs";
 import { createOrgNotifier } from "./server/services/org/notify.mjs";
@@ -452,11 +452,11 @@ const loadOrgPeople = peoplePool ? createPeopleLoader(peoplePool) : null;
 // The live functions (teams) with their leaders and members, for project assignment and visibility.
 const liveFunctionsView = () => (orgDb && loadOrgPeople ? getChart(orgDb, loadOrgPeople).then(buildFunctionsView) : Promise.resolve({ functions: [] }));
 // Everyone registers their national ID once and is issued a company ID (see server/services/identity).
-// Numbers from the earlier format are replaced on the live server only, once.
+// Out-of-date numbers are re-issued on the live server only (it holds the key), once per server start.
 let legacyNumbers;
 const replaceLegacyNumbers = () => {
   if (!isProduction || !orgDb) return Promise.resolve();
-  legacyNumbers ||= reissueLegacyNumbers(orgDb, { secret: process.env.SESSION_SECRET }).catch((error) => {
+  legacyNumbers ||= reissueNumbers(orgDb, { secret: process.env.SESSION_SECRET }).catch((error) => {
     legacyNumbers = undefined;
     console.error("Company ID re-issue failed:", error instanceof Error ? error.message : "Unknown error");
   });

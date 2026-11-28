@@ -1,6 +1,6 @@
 import test from "node:test";
 import assert from "node:assert/strict";
-import { identitiesByEmail, identityFor, registerIdentity, reissueLegacyNumbers } from "./store.mjs";
+import { identitiesByEmail, identityFor, registerIdentity, reissueNumbers } from "./store.mjs";
 import { companyNumber, isCompanyNumber } from "./number.mjs";
 
 // A small stand-in for the database that understands the statements the store uses.
@@ -14,7 +14,7 @@ function fakeDb() {
       sql.push([text, params]);
       if (text.includes("to_regclass")) return { rows: [{ ok: created }] };
       if (text.includes("CREATE TABLE")) { created = true; return { rows: [] }; }
-      if (text.includes("LIKE 'OLX-%'") && text.startsWith("SELECT")) return { rows: rows.filter((row) => row.company_number.startsWith("OLX-")) };
+      if (text.includes("to_jsonb(p)")) return { rows: rows.map((row) => ({ ...row })) };
       if (text.startsWith("UPDATE")) { rows.filter((row) => row.email === params[0]).forEach((row) => { row.company_number = params[1]; }); return { rows: [] }; }
       if (text.includes("max(serial)")) return { rows: [{ next: rows.length + 1 }] };
       if (text.startsWith("INSERT")) {
@@ -72,7 +72,21 @@ test("numbers in the old format are replaced once", async () => {
   await registerIdentity(db, { email: "a@x.test", countryCode: "ZA", idNumber: "8001015009087", secret, now });
   db.rows[0].company_number = "OLX-ZA-26-0001";
   db.rows[0].created_at = now;
-  assert.equal(await reissueLegacyNumbers(db, { secret }), 1);
+  assert.equal(await reissueNumbers(db, { secret }), 1);
   assert.match(db.rows[0].company_number, /^26\d{7}$/);
-  assert.equal(await reissueLegacyNumbers(db, { secret }), 0);
+  assert.equal(await reissueNumbers(db, { secret }), 0);
+});
+
+test("someone who joined earlier gets a number starting with that year, and nobody else changes", async () => {
+  const db = fakeDb();
+  await registerIdentity(db, { email: "a@x.test", countryCode: "ZA", idNumber: "8001015009087", secret, now });
+  await registerIdentity(db, { email: "b@x.test", countryCode: "PK", idNumber: "3520248291753", secret, now });
+  const other = db.rows[1].company_number;
+  Object.assign(db.rows[0], { join_year: 2025, created_at: now });
+  db.rows[1].created_at = now;
+  assert.equal(await reissueNumbers(db, { secret }), 1);
+  assert.match(db.rows[0].company_number, /^25\d{7}$/);
+  assert.equal(isCompanyNumber(secret, db.rows[0].company_number), true);
+  assert.equal(db.rows[1].company_number, other);
+  assert.equal(await reissueNumbers(db, { secret }), 0);
 });

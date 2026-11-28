@@ -16,6 +16,7 @@ CREATE TABLE IF NOT EXISTS public.person_identity (
   id_fingerprint text NOT NULL UNIQUE,
   serial integer NOT NULL UNIQUE,
   company_number text NOT NULL UNIQUE,
+  join_year integer CHECK (join_year BETWEEN 2000 AND 2100),
   created_at timestamptz NOT NULL DEFAULT now()
 );
 ALTER TABLE public.person_identity ENABLE ROW LEVEL SECURITY;
@@ -66,20 +67,27 @@ export async function registerIdentity(db, { email, countryCode, idNumber, secre
   }
 }
 
-/** Replaces numbers issued in the earlier, guessable format (OLX-ZA-26-0001), keeping each person's issue day. */
-export async function reissueLegacyNumbers(db, { secret }) {
+// A number begins with the year it was issued, unless the record carries the year the person actually joined (someone
+// who was with the company before registration existed).
+const outdated = (row) => row.company_number.startsWith("OLX-") || Boolean(row.join_year && !row.company_number.startsWith(String(row.join_year).slice(-2)));
+
+/** Re-issues numbers in the earlier format (OLX-ZA-26-0001) or that do not start with the person's joining year. */
+export async function reissueNumbers(db, { secret }) {
   if (!secret || !(await tableExists(db))) return 0;
-  const { rows } = await db.query("SELECT email, id_fingerprint, created_at FROM public.person_identity WHERE company_number LIKE 'OLX-%'");
-  for (const row of rows) {
+  // read through to_jsonb so a table created before join_year existed is still understood
+  const { rows } = await db.query("SELECT email, id_fingerprint, company_number, created_at, (to_jsonb(p)->>'join_year')::int AS join_year FROM public.person_identity p");
+  const stale = rows.filter(outdated);
+  for (const row of stale) {
+    const issuedAt = row.join_year ? new Date(Date.UTC(row.join_year, 5, 1)) : new Date(row.created_at);
     for (let attempt = 0; ; attempt += 1) {
       try {
-        await db.query("UPDATE public.person_identity SET company_number = $2 WHERE email = $1 AND company_number LIKE 'OLX-%'",
-          [row.email, companyNumber({ secret, fingerprint: row.id_fingerprint, issuedAt: new Date(row.created_at), attempt })]);
+        await db.query("UPDATE public.person_identity SET company_number = $2 WHERE email = $1 AND company_number = $3",
+          [row.email, companyNumber({ secret, fingerprint: row.id_fingerprint, issuedAt, attempt }), row.company_number]);
         break;
       } catch (error) {
         if (error?.code !== "23505" || attempt >= 5) throw error;
       }
     }
   }
-  return rows.length;
+  return stale.length;
 }
