@@ -37,6 +37,8 @@ import { applyProgress, canOpenObjectiveAsset, canTrackObjective, keepOthersObje
 import { checkUpload, createReceiveUpload, readStoredAsset, storeAsset } from "./server/services/assets/assets.mjs";
 import { assignableByLeader, leadsTeamOnProject, objectiveOwnersFor, peopleLedBy, validTeamIds } from "./shared/project-teams.mjs";
 import { registerPersonalCalendarRoutes } from "./server/services/personal-calendar/routes.mjs";
+import { registerIdentityRoutes } from "./server/services/identity/routes.mjs";
+import { identitiesByEmail, identityFor } from "./server/services/identity/store.mjs";
 import { createPeopleLoader } from "./server/services/org/people-source.mjs";
 import { recordNewPerson, endPersonOrg, currentResponsibilities } from "./server/services/org/lifecycle.mjs";
 import { createOrgNotifier } from "./server/services/org/notify.mjs";
@@ -158,8 +160,6 @@ const requireAuth = async (request, response, next) => {
   return next();
 };
 
-// Employees are numbered from their account (OLX-EMP-0017 for account-17); interns keep the number they were registered with.
-const employeeNumberOf = (accountId) => `OLX-EMP-${String(accountId).padStart(4, "0")}`;
 
 async function resolveExternalPerson(email) {
   if (!peoplePool) return null;
@@ -172,8 +172,7 @@ async function resolveExternalPerson(email) {
         'Employee' AS employment_type,
         CASE WHEN manage_interns OR manage_projects THEN 'Manager' ELSE 'Member' END AS access_role,
         coalesce(nullif(trim(department), ''), 'Unassigned') AS department,
-        active,
-        'OLX-EMP-' || lpad(id::text, 4, '0') AS person_number
+        active
       FROM public.workspace_accounts
       WHERE lower(email) = lower($1)
       UNION ALL
@@ -184,8 +183,7 @@ async function resolveExternalPerson(email) {
         'Intern',
         'Member',
         coalesce(nullif(trim(department), ''), 'Unassigned'),
-        lower(coalesce(employment_status, '')) = 'active',
-        intern_number
+        lower(coalesce(employment_status, '')) = 'active'
       FROM public.interns
       WHERE lower(email) = lower($1) AND archived_at IS NULL
     ) person
@@ -315,6 +313,7 @@ app.get("/api/me", requireAuth, requireAccount, async (request, response) => {
   const account = request.appAccount;
   const person = await resolveExternalPerson(account.email);
   const profile = account.profile_data || {};
+  const identity = orgDb ? await identityFor(orgDb, account.email).catch(() => null) : null;
   // Under the organisation model the function and job title come from the organisational record, not the older People text.
   const orgRecord = orgEnabled() && orgDb && person?.external_id
     ? (await orgDb.query(
@@ -325,7 +324,9 @@ app.get("/api/me", requireAuth, requireAccount, async (request, response) => {
   return response.json({
     id: person?.external_id || `account-${account.id}`,
     position: orgRecord?.title && orgRecord.title !== "Title not set" ? orgRecord.title : undefined,
-    employeeNumber: person?.person_number || undefined,
+    // empty until this person has registered their national ID
+    employeeNumber: identity?.companyNumber,
+    countryCode: identity?.countryCode,
     name: profile.displayName || person?.name || account.display_name || account.email,
     email: account.email,
     employmentType: (orgEnabled() && orgDb && person?.external_id
@@ -449,6 +450,14 @@ const orgDb = appPool ? fromPgPool(appPool) : null;
 const loadOrgPeople = peoplePool ? createPeopleLoader(peoplePool) : null;
 // The live functions (teams) with their leaders and members, for project assignment and visibility.
 const liveFunctionsView = () => (orgDb && loadOrgPeople ? getChart(orgDb, loadOrgPeople).then(buildFunctionsView) : Promise.resolve({ functions: [] }));
+// Everyone registers their national ID once and is issued a company ID (see server/services/identity).
+if (orgDb) registerIdentityRoutes(app, {
+  db: orgDb,
+  requireAuth,
+  requireAccount,
+  secret: process.env.SESSION_SECRET,
+  isReadOnly: (request) => Boolean(devSignInEmail && !request.session?.userId && fromThisComputer(request)),
+});
 // The CEO's private calendar and agenda (own table, own account only; see server/services/personal-calendar).
 if (orgDb) registerPersonalCalendarRoutes(app, {
   db: orgDb,
@@ -554,7 +563,6 @@ app.get("/api/people", requireAuth, requireAccount, async (request, response) =>
       const opsProfile = opsAccount?.profile_data || {};
       return {
         id: `account-${account.id}`,
-        employeeNumber: employeeNumberOf(account.id),
         name: opsProfile.displayName || account.display_name || account.email,
         email: account.email,
         employmentType: "Employee",
@@ -591,7 +599,6 @@ app.get("/api/people", requireAuth, requireAccount, async (request, response) =>
       const resolvedSupervisor = accountResult.rows.find((account) => `account-${account.id}` === reportsTo);
       return {
         id: `intern-${intern.id}`,
-        employeeNumber: intern.intern_number || undefined,
         name: opsProfile.displayName || intern.full_name,
         email: intern.email || "",
         employmentType: "Intern",
@@ -645,6 +652,13 @@ app.get("/api/people", requireAuth, requireAccount, async (request, response) =>
     // Everyone can find everyone (name, email, title, function); full records stay limited as above.
     // Recently signed-in people come first.
     const activity = new Map(people.map((person) => [person.id, Math.max(onlinePresence.get(person.id) || 0, Date.parse(person.lastSeenAt) || 0, Date.parse(person.lastLoginAt) || 0)]));
+    // company IDs come only from ID registration
+    const identities = orgDb ? await identitiesByEmail(orgDb).catch(() => new Map()) : new Map();
+    for (const person of [...people, ...visiblePeople]) {
+      const identity = identities.get(String(person.email || "").trim().toLowerCase());
+      person.employeeNumber = identity?.companyNumber;
+      person.countryCode = identity?.countryCode;
+    }
     return response.json({ connected: true, source: "Supabase", people: orderByRecentActivity(withDirectory(people, visiblePeople, { activity: ["Superadmin", "Admin", "Manager"].includes(role) }), activity) });
   } catch (error) {
     console.error("People query failed:", error instanceof Error ? error.message : "Unknown error");
@@ -655,8 +669,9 @@ app.get("/api/people", requireAuth, requireAccount, async (request, response) =>
 app.post("/api/people", requireAuth, requireAccount, async (request, response) => {
   if (!peoplePool) return response.status(503).json({ error: "People database is not configured." });
   const appRole = request.appAccount.app_role;
-  if (!["Superadmin", "Admin", "Manager"].includes(appRole)) {
-    return response.status(403).json({ error: "Forbidden" });
+  // only administrators add people; managers work with the people they are given
+  if (!["Superadmin", "Admin"].includes(appRole)) {
+    return response.status(403).json({ error: "Only an administrator can add people." });
   }
 
   const name = String(request.body.name || "").trim().slice(0, 160);
@@ -679,10 +694,6 @@ app.post("/api/people", requireAuth, requireAccount, async (request, response) =
   if (employmentType === "Intern" && !position) {
     return response.status(400).json({ error: "Add the Intern's role or job title." });
   }
-  if (appRole === "Manager" && employmentType !== "Intern") {
-    return response.status(403).json({ error: "Managers can only add interns in their own team." });
-  }
-
   try {
     const duplicate = await peoplePool.query(`
       SELECT 1 FROM public.workspace_accounts WHERE lower(email) = lower($1)
@@ -743,20 +754,8 @@ app.post("/api/people", requireAuth, requireAccount, async (request, response) =
       return response.status(201).json({ ok: true, id: `account-${result.rows[0].id}` });
     }
 
-    let internDepartment = department;
+    const internDepartment = department;
     let departmentManager;
-    if (appRole === "Manager") {
-      const manager = await peoplePool.query(`
-        SELECT id, email, display_name, department
-        FROM public.workspace_accounts
-        WHERE lower(email) = lower($1)
-        LIMIT 1
-      `, [request.appAccount.email]);
-      if (!manager.rowCount) return response.status(403).json({ error: "Your Manager profile could not be matched to the People directory." });
-      internDepartment = validateDepartment(manager.rows[0].department);
-      if (!internDepartment) return response.status(400).json({ error: "Your Manager account must be assigned to an official department before adding an Intern." });
-      departmentManager = manager.rows[0];
-    }
 
     if (!departmentManager) {
       const managerResult = await peoplePool.query(`

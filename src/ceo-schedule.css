@@ -135,22 +135,43 @@ body .workspace-board .ceo-card { padding: 0; display: flex; flex-direction: col
   .workspace-board:not(.workspace-board-member) .workspace-calendar-stack > #workspace-tasks { grid-area: auto !important; }
 }
 
-/* A manager's board, with no gaps. Managers work from weekly objectives, so there is no Tasks card: the objectives sit
-   under the calendar. The calendar sets the first row's height so the profile lines up with it exactly. */
+/* A manager's board, with no gaps. Managers work from weekly objectives, so there is no Tasks card. The ID card hangs
+   down the left column beside the calendar and the row under it. */
 @media (min-width: 1101px) {
-  .workspace-board:not(.workspace-board-member):has(.workspace-calendar-stack) .workspace-calendar-stack { display: contents; }
-  .workspace-board:not(.workspace-board-member):has(.workspace-calendar-stack) .workspace-calendar-stack > .ceo-schedule { grid-area: 1 / 5 / 2 / 13 !important; }
-  .workspace-board:not(.workspace-board-member):has(.workspace-calendar-stack) #workspace-overview { grid-area: 1 / 1 / 2 / 5 !important; align-self: stretch !important; height: auto !important; min-height: 0 !important; overflow: hidden; }
-  /* leaders: projects beside their objectives, then their people beside team performance */
-  .workspace-board:not(.workspace-board-member):has(.workspace-calendar-stack) #workspace-projects { grid-area: 2 / 1 / 3 / 5 !important; align-self: stretch !important; height: auto !important; }
-  .workspace-board:not(.workspace-board-member):has(.workspace-calendar-stack) #workspace-review { grid-area: 2 / 5 / 3 / 13 !important; align-self: stretch !important; }
-  .workspace-board:not(.workspace-board-member):has(.workspace-calendar-stack) #workspace-people { grid-area: 3 / 1 / 4 / 9 !important; align-self: stretch !important; height: auto !important; }
-  .workspace-board:not(.workspace-board-member):has(.workspace-calendar-stack) #workspace-departments { grid-area: 3 / 9 / 4 / 13 !important; align-self: stretch !important; }
-  /* no team: the people card beside their objectives, projects across the bottom */
-  .workspace-board:not(.workspace-board-member):has(.workspace-calendar-stack):not(:has(#workspace-departments)) #workspace-people { grid-area: 2 / 1 / 3 / 7 !important; }
-  .workspace-board:not(.workspace-board-member):has(.workspace-calendar-stack):not(:has(#workspace-departments)) #workspace-review { grid-area: 2 / 7 / 3 / 13 !important; }
-  .workspace-board:not(.workspace-board-member):has(.workspace-calendar-stack):not(:has(#workspace-departments)) #workspace-projects { grid-area: 3 / 1 / 4 / 13 !important; }
+  .workspace-board:not(.workspace-board-member):has(.ceo-schedule) .workspace-calendar-stack { display: contents; }
+  .workspace-board:not(.workspace-board-member):has(.ceo-schedule) .workspace-calendar-stack > .ceo-schedule { grid-area: 1 / 5 / 2 / 13 !important; }
+  /* the card and, right under it, projects on the left; on the right the calendar, the top objective, then people */
+  body .app.workspace-shell .workspace-board:not(.workspace-board-member):has(.ceo-schedule) { grid-template-rows: auto auto auto !important; }
+  .workspace-board:not(.workspace-board-member):has(.ceo-schedule) #workspace-overview { grid-area: 1 / 1 / 3 / 5 !important; align-self: start !important; height: auto !important; min-height: 0 !important; }
+  .workspace-board:not(.workspace-board-member):has(.ceo-schedule) #workspace-projects { grid-area: 3 / 1 / 4 / 5 !important; align-self: start !important; height: auto !important; }
+  /* weekly review shows the top objective only, which leaves room for people and team performance under it */
+  .workspace-board:not(.workspace-board-member):has(.ceo-schedule) #workspace-review { grid-area: 2 / 5 / 3 / 13 !important; align-self: stretch !important; height: auto !important; min-height: 0 !important; }
+  body .app.workspace-shell .workspace-board:not(.workspace-board-member):has(.ceo-schedule) #workspace-review button.review-view-all { display: inline-flex; align-items: center; gap: 4px; padding: 7px 14px !important; border: 0 !important; border-radius: 999px !important; background: #0a6cff !important; color: #fff !important; font-weight: 600 !important; }
+  body .app.workspace-shell .workspace-board:not(.workspace-board-member):has(.ceo-schedule) #workspace-review button.review-view-all:hover { background: #0857cc !important; }
+  /* calendar and agenda each take half, on the same lines as the cards under them */
+  body .app.workspace-shell .workspace-board:not(.workspace-board-member):has(.ceo-schedule) .workspace-calendar-stack > .ceo-schedule, body .app.workspace-shell .workspace-board:not(.workspace-board-member):has(.ceo-schedule) .ceo-schedule { grid-template-columns: repeat(2, minmax(0, 1fr)) !important; column-gap: 18px !important; }
+  /* no team: the top objective under the calendar, people under the agenda, both level with the foot of projects */
+  .workspace-board:not(.workspace-board-member):has(.ceo-schedule):not(:has(#workspace-departments)) #workspace-review { grid-area: 2 / 5 / 4 / 9 !important; }
+  .workspace-board:not(.workspace-board-member):has(.ceo-schedule):not(:has(#workspace-departments)) #workspace-people { grid-area: 2 / 9 / 4 / 13 !important; }
+  .workspace-board:not(.workspace-board-member):has(.ceo-schedule) #workspace-people { grid-area: 3 / 5 / 4 / 13 !important; align-self: stretch !important; height: auto !important; min-height: 250px !important; contain: size; overflow: hidden auto !important; }
+  .workspace-board:not(.workspace-board-member):has(.ceo-schedule):has(#workspace-departments) #workspace-people { grid-area: 3 / 5 / 4 / 9 !important; }
+  .workspace-board:not(.workspace-board-member):has(.ceo-schedule) #workspace-departments { grid-area: 3 / 9 / 4 / 13 !important; align-self: stretch !important; height: auto !important; min-height: 250px !important; contain: size; overflow: hidden auto !important; }
+  /* the people card is half as wide here: name and last active only */
+  body .app.workspace-shell .workspace-board:not(.workspace-board-member):has(.ceo-schedule) #workspace-people .workspace-people-columns, body .app.workspace-shell .workspace-board:not(.workspace-board-member):has(.ceo-schedule) #workspace-people .workspace-list > button { grid-template-columns: minmax(0, 1fr) auto !important; gap: 8px !important; }
+  body .app.workspace-shell .workspace-board:not(.workspace-board-member):has(.ceo-schedule) #workspace-people .workspace-people-columns > span:nth-child(2), body .app.workspace-shell .workspace-board:not(.workspace-board-member):has(.ceo-schedule) #workspace-people .workspace-person-detail { display: none !important; }
 }
 
 .home-last-active { justify-self: end; font-size: 12px; color: #6f7f78; white-space: nowrap; }
 .home-last-active.on { color: #0a7a52; font-weight: 600; }
+
+/* An intern's board: the ID card on the left; tasks, then their activity beside their weekly objectives, on the right.
+   Nothing sits below the card, so Home does not need scrolling. */
+@media (min-width: 1101px) {
+  body .app.workspace-shell .workspace-board.workspace-board-member:has(.workspace-intern-activity) { grid-template-columns: repeat(12, minmax(0, 1fr)) !important; grid-template-areas: none !important; grid-template-rows: auto auto !important; align-items: stretch !important; }
+  body .app.workspace-shell .workspace-board-member:has(.workspace-intern-activity) > .workspace-stack-summary { grid-area: 1 / 1 / 3 / 5 !important; align-self: start !important; }
+  body .app.workspace-shell .workspace-board-member:has(.workspace-intern-activity) .workspace-tasks { grid-area: 1 / 5 / 2 / 13 !important; align-self: stretch !important; height: auto !important; min-height: 220px !important; contain: size; overflow: hidden auto !important; }
+  body .app.workspace-shell .workspace-board-member:has(.workspace-intern-activity) .workspace-intern-activity { grid-area: 2 / 5 / 3 / 13 !important; align-self: stretch !important; height: auto !important; min-height: 250px !important; }
+  body .app.workspace-shell .workspace-board-member:has(.workspace-intern-activity):has(> .workspace-review) .workspace-intern-activity { grid-area: 2 / 5 / 3 / 9 !important; }
+  body .app.workspace-shell .workspace-board-member:has(.workspace-intern-activity) > .workspace-review { grid-area: 2 / 9 / 3 / 13 !important; align-self: stretch !important; height: auto !important; min-height: 250px !important; contain: size; overflow: hidden auto !important; }
+  body .app.workspace-shell .workspace-board-member:has(.workspace-intern-activity) > .workspace-review .review-objective-owner { display: none !important; }
+}

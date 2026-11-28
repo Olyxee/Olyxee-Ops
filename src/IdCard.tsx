@@ -1,14 +1,17 @@
 import { useState } from "react";
 import { Download, RotateCw } from "lucide-react";
 import { code128Bars } from "../shared/code128.mjs";
+import { countryByCode, countryFromPhone } from "../shared/countries.mjs";
+import { Lanyard, useLanyard } from "./Lanyard";
 
 // Everyone's ID card, laid out like a badge with a front (photo, name, details) and a back (company logos and a Code
 // 128 barcode of their number, for scanning at the office later). The card is valid at both companies, so both logos are
-// on it. Its colour and pattern show the level. Download and flip sit at the top; the download holds both sides.
+// on it. Its colour and pattern show the level. It hangs from the navigation bar on a lanyard carrying the flag of the
+// holder's country, and swings when the page loads. Download and flip sit at the top; the download holds both sides.
 
 export type IdCardLevel = "Executive" | "Manager" | "Employee" | "Intern";
-export type IdCardPerson = { name: string; email: string; avatarUrl?: string; employeeNumber?: string; contactDetails?: string };
-type Props = { person: IdCardPerson; title: string; level: IdCardLevel; department?: string; greeting: string; avatar: React.ReactNode; onError: (message: string) => void };
+export type IdCardPerson = { name: string; email: string; avatarUrl?: string; employeeNumber?: string; countryCode?: string; contactDetails?: string };
+type Props = { person: IdCardPerson; title: string; level: IdCardLevel; department?: string; avatar: React.ReactNode; onError: (message: string) => void };
 
 // gradient from the first colour to the second, text in the accent, and the pattern laid over the coloured shapes
 const THEMES: Record<IdCardLevel, { from: string; to: string; accent: string; pattern: "squares" | "bubbles" | null }> = {
@@ -32,7 +35,7 @@ const STATEMENT = "This card identifies its holder at Olyxee and Blackroid. If f
 const phoneOf = (person: IdCardPerson) => (/\+?\d[\d\s()-]{6,}/.exec(person.contactDetails || "")?.[0] || "").trim();
 const detailsOf = (person: IdCardPerson, department?: string) => ([
   ["ID No", person.employeeNumber], ["Dept", department], ["Email", person.email], ["Phone", phoneOf(person)],
-] as [string, string | undefined][]).filter((row): row is [string, string] => Boolean(row[1]));
+] as [string, string | undefined][]).map(([label, value]) => [label, label === "ID No" ? value || "—" : value] as const).filter((row): row is [string, string] => Boolean(row[1]));
 
 function Barcode({ value }: { value: string }) {
   const code = code128Bars(value);
@@ -172,7 +175,13 @@ function Logos() {
   return <span className="idc-logos"><span className="idc-brand"><img src="/olyxee-mark.png" alt="" /><b>Olyxee</b></span><img className="idc-blackroid" src="/blackroid-logo-dark.png" alt="Blackroid" /></span>;
 }
 
-export function IdCard({ person, title, level, department, greeting, avatar, onError }: Props) {
+let hasSwung = false; // the card swings once each time the page is loaded, not on every visit to Home
+
+export function IdCard({ person, title, level, department, avatar, onError }: Props) {
+  const [swinging, setSwinging] = useState(() => !hasSwung);
+  const { ref, size } = useLanyard();
+  // the country they registered with their ID; until then, the dialling code of their number
+  const country = countryByCode(person.countryCode) || countryFromPhone(person.contactDetails);
   const [busy, setBusy] = useState(false);
   const [back, setBack] = useState(false);
   const theme = THEMES[level];
@@ -194,11 +203,16 @@ export function IdCard({ person, title, level, department, greeting, avatar, onE
     } finally { setBusy(false); }
   };
   return <div className={`idc idc-${level.toLowerCase()}${back ? " is-back" : ""}`} style={style}>
-    <h1 className="idc-greeting">{greeting}</h1>
     <div className="idc-actions">
       <button type="button" onClick={() => void download()} disabled={busy} aria-label="Download my ID card" title="Download card"><Download size={15} /></button>
       <button type="button" onClick={() => setBack((value) => !value)} aria-pressed={back} aria-label="Flip card" title="Flip card"><RotateCw size={15} /></button>
     </div>
+    <div className={`idc-hang${size ? swinging ? " is-swinging" : "" : " is-waiting"}`} style={{ "--reach": `${size?.reach || 0}px` } as React.CSSProperties}
+      onAnimationEnd={(event) => { if (event.target === event.currentTarget) { hasSwung = true; setSwinging(false); } }}>
+    <div className="idc-strap" ref={ref}>{size && <Lanyard length={size.space + size.reach} country={country} />}</div>
+    <div className="idc-clip" aria-hidden="true"><i /><b /></div>
+    <div className="idc-holder">
+    <div className="idc-badge">
     <div className="idc-flip">
       <div className="idc-face idc-front" aria-hidden={back}>
         <div className="idc-arch"><div className="idc-photo">{avatar}</div></div>
@@ -211,10 +225,13 @@ export function IdCard({ person, title, level, department, greeting, avatar, onE
       <div className="idc-face idc-back" aria-hidden={!back}>
         <Logos />
         <p className="idc-statement">{STATEMENT}</p>
-        {person.employeeNumber && <figure className="idc-code"><Barcode value={person.employeeNumber} /><figcaption>{person.employeeNumber}</figcaption></figure>}
+        {person.employeeNumber ? <figure className="idc-code"><Barcode value={person.employeeNumber} /><figcaption>{person.employeeNumber}</figcaption></figure> : <p className="idc-statement">Company ID not issued yet.</p>}
         <span className="idc-site">olyxee.com</span>
         <i className="idc-dome" />
       </div>
+    </div>
+    </div>
+    </div>
     </div>
   </div>;
 }

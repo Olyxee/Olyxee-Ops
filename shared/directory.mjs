@@ -4,6 +4,7 @@
 export const DIRECTORY_FIELDS = ["id", "name", "email", "position", "department", "employmentType", "role", "accessRole", "accountStatus", "active", "avatarUrl", "source", "employmentStatus", "reportsTo", "employeeNumber", "orgManaged"];
 
 const isCurrent = (person) => person.active !== false && person.accountStatus !== "Suspended";
+const latest = (...times) => times.filter(Boolean).sort((a, b) => (Date.parse(b) || 0) - (Date.parse(a) || 0))[0];
 
 /** `full` are the people the viewer may see completely; everyone else who is current appears as a directory entry. */
 export function withDirectory(everyone, full, { activity = false } = {}) {
@@ -11,7 +12,11 @@ export function withDirectory(everyone, full, { activity = false } = {}) {
   const known = new Set(full.map((person) => person.id));
   const others = everyone
     .filter((person) => !known.has(person.id) && isCurrent(person))
-    .map((person) => ({ ...Object.fromEntries(fields.filter((field) => person[field] !== undefined).map((field) => [field, person[field]])), directoryOnly: true }));
+    .map((person) => {
+      // someone who has signed in but not been seen since presence was recorded still has a time to show
+      const seen = activity ? { ...person, lastSeenAt: latest(person.lastSeenAt, person.lastLoginAt) } : person;
+      return { ...Object.fromEntries(fields.filter((field) => seen[field] !== undefined).map((field) => [field, seen[field]])), directoryOnly: true };
+    });
   return [...full, ...others];
 }
 

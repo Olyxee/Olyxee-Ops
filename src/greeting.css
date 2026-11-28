@@ -1,0 +1,23 @@
+.greet-toast { all: unset; box-sizing: border-box; position: fixed; z-index: 1100; top: 12px; left: 50%; display: flex; align-items: center; gap: 12px; width: min(360px, calc(100vw - 24px)); padding: 11px 14px; border: 1px solid rgba(255,255,255,.8); border-radius: 22px; background: rgba(248, 250, 251, .86); box-shadow: 0 14px 40px rgba(5, 30, 60, .26); backdrop-filter: blur(22px) saturate(1.6); -webkit-backdrop-filter: blur(22px) saturate(1.6); font-family: -apple-system, BlinkMacSystemFont, "SF Pro Text", "Segoe UI", system-ui, sans-serif; cursor: pointer; transform: translateX(-50%); animation: greet-in .55s cubic-bezier(.2, .9, .3, 1.15) both; }
+.greet-toast.leaving { animation: greet-out .42s ease-in both; }
+.greet-toast img { flex: 0 0 auto; width: 38px; height: 38px; padding: 3px; box-sizing: border-box; border-radius: 10px; background: #fff; }
+.greet-toast span { display: flex; flex: 1; flex-direction: column; gap: 2px; min-width: 0; text-align: left; }
+.greet-toast small { display: flex; justify-content: space-between; color: #66756e; font-size: 12px; }
+.greet-toast small b { font-weight: 600; }
+.greet-toast small em { font-style: normal; }
+.greet-toast strong { color: #111a16; font-size: 15px; font-weight: 600; }
+.greet-toast:focus-visible { outline: 2px solid #0a7a52; outline-offset: 2px; }
+@keyframes greet-in { from { transform: translate(-50%, -150%); opacity: 0; } to { transform: translate(-50%, 0); opacity: 1; } }
+@keyframes greet-out { from { transform: translate(-50%, 0); opacity: 1; } to { transform: translate(-50%, -150%); opacity: 0; } }
+@media (prefers-reduced-motion: reduce) { .greet-toast, .greet-toast.leaving { animation: none; } }
+
+/* Intern tabs: how many comments are waiting, with a small pop-up under the Feedback tab. */
+.intern-nav-feedback { position: relative; display: inline-flex; }
+.intern-nav-count { display: inline-grid; place-items: center; min-width: 17px; height: 17px; padding: 0 4px; box-sizing: border-box; border-radius: 9px; background: #ff3b30; color: #fff; font-size: 10.5px; font-style: normal; font-weight: 700; }
+.intern-nav-pop { position: absolute; z-index: 30; top: calc(100% + 12px); left: 0; display: flex; align-items: flex-start; gap: 2px; width: max-content; max-width: 250px; padding: 4px; border-radius: 14px; background: #fff; box-shadow: 0 12px 30px rgba(5, 30, 60, .25); animation: greet-pop .35s cubic-bezier(.2, .9, .3, 1.2) both; }
+.intern-nav-pop::before { content: ""; position: absolute; top: -6px; left: 28px; width: 12px; height: 12px; background: #fff; transform: rotate(45deg); }
+.intern-nav .intern-nav-pop button { display: flex; flex-direction: column; align-items: flex-start; justify-content: center; gap: 1px; min-height: 0; padding: 7px 9px; font-size: 13px; text-align: left; }
+.intern-nav .intern-nav-pop button small { color: #6f7f78; font-size: 11.5px; font-weight: 500; }
+.intern-nav .intern-nav-pop button b { color: #111a16; }
+@media (max-width: 620px) { .intern-nav-feedback { flex: 1; } .intern-nav-feedback > button { width: 100%; } .intern-nav-pop { left: auto; right: 0; } .intern-nav-pop::before { left: auto; right: 28px; } }
+@keyframes greet-pop { from { transform: translateY(-8px) scale(.94); opacity: 0; } to { transform: none; opacity: 1; } }

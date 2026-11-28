@@ -1,5 +1,6 @@
 import test from "node:test";
 import assert from "node:assert/strict";
+import { readFileSync } from "node:fs";
 import { closeColleagues, orderByRecentActivity, withDirectory } from "./directory.mjs";
 
 const person = (id, extra = {}) => ({ id, name: id, email: `${id}@example.test`, department: "Engineering", contactDetails: "+27 000", githubUsername: "secret", hasOpsAccess: true, opsActive: true, lastSeenAt: "x", accountStatus: "Active", ...extra });
@@ -20,6 +21,21 @@ test("managers also get the last-active time, still without private details", ()
   const [, entry] = withDirectory([person("me"), person("far")], [person("me")], { activity: true });
   assert.equal(entry.lastSeenAt, "x");
   assert.equal("contactDetails" in entry, false);
+});
+
+test("a sign-in time counts when nothing later was recorded", () => {
+  const far = person("far", { lastSeenAt: undefined, lastLoginAt: "2026-01-02T00:00:00Z" });
+  assert.equal(withDirectory([far], [], { activity: true })[0].lastSeenAt, "2026-01-02T00:00:00Z");
+  assert.equal("lastSeenAt" in withDirectory([far], [])[0], false, "members still get no activity");
+});
+
+// This broke once: the server sent the time but the screen blanked it for anyone outside the viewer's own team.
+test("the screens never hide last activity just because someone is a directory entry", () => {
+  const app = readFileSync(new URL("../src/App.tsx", import.meta.url), "utf8");
+  assert.match(app, /people-presence/);
+  assert.doesNotMatch(app, /directoryOnly\s*\?\s*<span className="muted"/);
+  const server = readFileSync(new URL("../server.mjs", import.meta.url), "utf8");
+  assert.match(server, /withDirectory\(people, visiblePeople, \{ activity: \["Superadmin", "Admin", "Manager"\]/);
 });
 
 test("someone already fully visible is not duplicated, even when inactive", () => {
