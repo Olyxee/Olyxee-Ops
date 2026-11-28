@@ -140,7 +140,7 @@ body .workspace-board .ceo-card { padding: 0; display: flex; flex-direction: col
 @media (min-width: 1101px) {
   .workspace-board:not(.workspace-board-member):has(.workspace-calendar-stack) .workspace-calendar-stack { display: contents; }
   .workspace-board:not(.workspace-board-member):has(.workspace-calendar-stack) .workspace-calendar-stack > .ceo-schedule { grid-area: 1 / 5 / 2 / 13 !important; }
-  .workspace-board:not(.workspace-board-member):has(.workspace-calendar-stack) #workspace-overview { grid-area: 1 / 1 / 2 / 5 !important; align-self: stretch !important; height: auto !important; min-height: 0 !important; contain: size; overflow: hidden; }
+  .workspace-board:not(.workspace-board-member):has(.workspace-calendar-stack) #workspace-overview { grid-area: 1 / 1 / 2 / 5 !important; align-self: stretch !important; height: auto !important; min-height: 0 !important; overflow: hidden; }
   /* leaders: projects beside their objectives, then their people beside team performance */
   .workspace-board:not(.workspace-board-member):has(.workspace-calendar-stack) #workspace-projects { grid-area: 2 / 1 / 3 / 5 !important; align-self: stretch !important; height: auto !important; }
   .workspace-board:not(.workspace-board-member):has(.workspace-calendar-stack) #workspace-review { grid-area: 2 / 5 / 3 / 13 !important; align-self: stretch !important; }

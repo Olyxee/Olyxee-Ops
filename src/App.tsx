@@ -514,7 +514,7 @@ function UnifiedWorkspace({presence,online,functions,ceoSchedule,flash,user,team
   return <div className={`workspace-board ${intern?"workspace-board-member":""}`}>
     <div className="workspace-stack workspace-stack-summary">
     <section id="workspace-overview" className="workspace-card workspace-welcome me-card">
-      <IdCard person={user} title={jobTitle||employmentOf(user)} kind={intern?"Intern":"Employee"} department={user.department&&user.department!==UNASSIGNED_DEPARTMENT?user.department:undefined} greeting={welcomeTitle} avatar={<Avatar person={user} size={96}/>} onError={flash}/>
+      <IdCard person={user} title={jobTitle||employmentOf(user)} level={intern?"Intern":accessOf(user)==="Superadmin"?"Executive":isAdmin(user)||isManager(user)?"Manager":"Employee"} department={user.department&&user.department!==UNASSIGNED_DEPARTMENT?user.department:undefined} greeting={welcomeTitle} avatar={<Avatar person={user} size={96}/>} onError={flash}/>
     </section>
     {intern&&<section className="workspace-card workspace-intern-activity" aria-labelledby="intern-activity-title"><div className="workspace-intern-activity-head"><div><span>Last 24 hours</span><h2 id="intern-activity-title">Your work activity</h2><p>New assignments give a small lift. Work progress lifts it further; setbacks show in red.</p></div>{internActiveTask&&<button type="button" onClick={()=>onOpen(internActiveTask.id)}>Update work <ChevronRight size={14}/></button>}</div><CompactDepartmentHealthChart curve={internActivityCurve} label="Your work activity during the last 24 hours" noTasks={!tasks.length}/></section>}
     {accessOf(user)==="Member"&&peopleCard}
