@@ -48,12 +48,13 @@ export function registerPersonalCalendarRoutes(app, { db, requireAuth, requireAc
     const from = String(request.query.from || ""), to = String(request.query.to || "");
     const events = await listEvents(db, { ownerUserId: request.appAccount.id, from, to });
     let standup = null;
-    if (isManager(request)) {
-      // Shown in the manager's local time: from their contact number, otherwise the device they are using.
+    // The managers' meeting is on every manager's calendar and on the CEO's.
+    if (isManager(request) || (await isCeo(request))) {
+      // Shown in the person's local time: from their contact number, otherwise the device they are using.
       const device = validTimeZone(String(request.query.tz || "")) ? String(request.query.tz) : undefined;
       const timeZone = timeZoneFromPhone(request.appAccount.profile_data?.contactDetails) || device;
       events.push(...managersMeetings({ from, to, timeZone }));
-      if (await hasTeam(request.appAccount)) {
+      if (isManager(request) && (await hasTeam(request.appAccount))) {
         standup = await getStandup(db, request.appAccount.id);
         events.push(...standupMeetings({ from, to, setting: standup, timeZone }));
       }

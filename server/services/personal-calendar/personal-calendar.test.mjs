@@ -36,6 +36,8 @@ async function boot({ migrate = true } = {}) {
   return { ...w, accounts, call, close: () => server.close() };
 }
 const RANGE = "from=2026-11-01&to=2026-12-31";
+// the person's own saved events, without the calculated managers' meeting
+const own = (events) => events.filter((event) => !event.recurring);
 
 test("the CEO and managers can use the calendar; everyone else is refused by the server", async () => {
   const w = await boot();
@@ -46,12 +48,14 @@ test("the CEO and managers can use the calendar; everyone else is refused by the
       assert.equal((await w.call(who, "POST", "/api/me/calendar/events", { title: "x", date: "2026-11-12" })).status, 403, `${who} must not write`);
     }
     assert.equal((await w.call("ceo", "GET", `/api/me/calendar?${RANGE}`)).status, 200);
-    // a manager has their own calendar with the weekly managers' meeting; the CEO's does not add it
+    // a manager has their own calendar with the weekly managers' meeting, and the CEO sees that meeting too
     await w.call("ceo", "POST", "/api/me/calendar/events", { title: "Private", date: "2026-11-12" });
     const mine = await w.call("manager", "GET", `/api/me/calendar?from=2026-12-01&to=2026-12-31&tz=Asia/Karachi`);
     assert.equal(mine.status, 200);
     assert.deepEqual(mine.body.events.filter((event) => !event.series).map((event) => `${event.title} ${event.date} ${event.startTime}`), ["04", "11", "18", "25"].map((day) => `Weekly Managers Meeting 2026-12-${day} 23:30`));
-    assert.equal((await w.call("ceo", "GET", `/api/me/calendar?${RANGE}`)).body.events.every((event) => !event.recurring), true);
+    const ceo = (await w.call("ceo", "GET", "/api/me/calendar?from=2026-12-04&to=2026-12-04")).body;
+    assert.deepEqual(ceo.events.map((event) => `${event.title} ${event.startTime}`), ["Weekly Managers Meeting 20:30"]);
+    assert.equal(ceo.standup, null, "the stand-up setting is for managers with a team");
     w.accounts.get("manager").profile_data = { contactDetails: "+27 71 000 0000" };       // the contact number wins over the device
     assert.equal((await w.call("manager", "GET", `/api/me/calendar?from=2026-12-04&to=2026-12-04&tz=Asia/Karachi`)).body.events[0].startTime, "20:30");
     assert.equal((await w.call("manager", "DELETE", "/api/me/calendar/events/managers-meeting-2026-12-04")).status, 404);
@@ -64,11 +68,11 @@ test("events are private to their owner: another CEO account cannot see, change,
     const created = await w.call("ceo", "POST", "/api/me/calendar/events", { title: "Board prep", date: "2026-11-12", kind: "meeting", startTime: "09:00" });
     assert.equal(created.status, 201);
     const id = created.body.id;
-    assert.deepEqual((await w.call("ceo2", "GET", `/api/me/calendar?${RANGE}`)).body.events, []);
+    assert.deepEqual(own((await w.call("ceo2", "GET", `/api/me/calendar?${RANGE}`)).body.events), []);
     assert.equal((await w.call("ceo2", "PATCH", `/api/me/calendar/events/${id}`, { title: "Hijack" })).status, 404);
     assert.equal((await w.call("ceo2", "PATCH", `/api/me/calendar/events/${id}`, { completed: true })).status, 404);
     assert.equal((await w.call("ceo2", "DELETE", `/api/me/calendar/events/${id}`)).status, 404);
-    const mine = (await w.call("ceo", "GET", `/api/me/calendar?${RANGE}`)).body.events;
+    const mine = own((await w.call("ceo", "GET", `/api/me/calendar?${RANGE}`)).body.events);
     assert.equal(mine.length, 1);
     assert.equal(mine[0].title, "Board prep");                                            // untouched
   } finally { w.close(); }
@@ -89,7 +93,7 @@ test("create, edit, complete and delete; everything persists and is read back fr
     const stored = (await w.db.query("SELECT title, event_date::text d, completed FROM public.personal_calendar_events")).rows;   // what a refresh or a new session would read
     assert.deepEqual(stored, [{ title: "Leadership offsite", d: "2026-11-13", completed: false }]);
     assert.equal((await w.call("ceo", "DELETE", `/api/me/calendar/events/${event.id}`)).status, 200);
-    assert.deepEqual((await w.call("ceo", "GET", `/api/me/calendar?${RANGE}`)).body.events, []);
+    assert.deepEqual(own((await w.call("ceo", "GET", `/api/me/calendar?${RANGE}`)).body.events), []);
     assert.equal((await w.call("ceo", "DELETE", `/api/me/calendar/events/${event.id}`)).status, 404);
   } finally { w.close(); }
 });
@@ -98,7 +102,7 @@ test("the range query returns only the requested dates, oldest first", async () 
   const w = await boot();
   try {
     for (const [title, date] of [["c", "2026-12-05"], ["a", "2026-11-02"], ["out", "2027-02-01"], ["b", "2026-11-20"]]) await w.call("ceo", "POST", "/api/me/calendar/events", { title: `Event ${title}`, date, kind: "reminder" });
-    const events = (await w.call("ceo", "GET", `/api/me/calendar?${RANGE}`)).body.events;
+    const events = own((await w.call("ceo", "GET", `/api/me/calendar?${RANGE}`)).body.events);
     assert.deepEqual(events.map((event) => event.title), ["Event a", "Event b", "Event c"]);
     assert.equal((await w.call("ceo", "GET", "/api/me/calendar?from=2026-12-01&to=2026-11-01")).status, 400);
   } finally { w.close(); }
@@ -169,7 +173,7 @@ test("the CEO can give someone a calendar; it is private to them, and only the C
     assert.equal(mine.status, 201);
     await w.call("ceo", "POST", "/api/me/calendar/events", { title: "Board prep", date: "2026-11-12", kind: "meeting" });
     assert.deepEqual((await w.call("vp", "GET", `/api/me/calendar?${RANGE}`)).body.events.map((e) => e.title), ["Engineering sync"]);   // only their own
-    assert.deepEqual((await w.call("ceo", "GET", `/api/me/calendar?${RANGE}`)).body.events.map((e) => e.title), ["Board prep"]);
+    assert.deepEqual(own((await w.call("ceo", "GET", `/api/me/calendar?${RANGE}`)).body.events).map((e) => e.title), ["Board prep"]);
     assert.equal((await w.call("ceo", "PATCH", `/api/me/calendar/events/${mine.body.id}`, { title: "Hijack" })).status, 404);   // not even the CEO can touch it
     assert.equal((await w.call("vp", "PUT", `/api/me/calendar/access/${vpId}`)).status, 403);                        // having a calendar is not authority over who else has one
 
