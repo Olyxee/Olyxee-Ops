@@ -1,16 +1,35 @@
 import { useEffect, useState } from "react";
 import { createPortal } from "react-dom";
 import { ShieldCheck } from "lucide-react";
-import { COUNTRY_CHOICES } from "../shared/countries.mjs";
+import { COUNTRY_CHOICES, registrationDefault } from "../shared/countries.mjs";
 import { checkNationalId, idRule } from "../shared/national-id.mjs";
 import "./identity.css";
 
-// Nobody can skip this: until a person registers their country and national ID number, no company ID is issued and the
-// app stays behind this sheet. (In the read-only preview used for development it can be closed, as nothing can save.)
+// Nobody can skip this. Until a person has registered their country and national ID number, this sheet covers the whole
+// app and nothing behind it can be clicked or reached with the keyboard. There is no close button. If the check itself
+// cannot be made, the app stays covered and offers to try again.
 
-export function IdentityGate({ name }: { name: string }) {
-  const [state, setState] = useState<{ readOnly: boolean } | null>(null);
-  const [country, setCountry] = useState("");
+const POLICY_PAGE = "/why-we-need-your-id.html";
+type Choice = { code: string; name: string; flag: string; emblem?: string };
+
+/** Switches off everything behind the sheet (which is drawn outside the app's own root). */
+function useCoveredApp(covered: boolean) {
+  useEffect(() => {
+    if (!covered) return;
+    const root = document.getElementById("root");
+    const previous = document.body.style.overflow;
+    root?.setAttribute("inert", "");
+    document.body.style.overflow = "hidden";
+    return () => { root?.removeAttribute("inert"); document.body.style.overflow = previous; };
+  }, [covered]);
+}
+
+export function IdentityGate({ name, phone }: { name: string; phone?: string }) {
+  const [state, setState] = useState<{ status: "needed" | "unavailable"; readOnly: boolean } | null>(null);
+  const [attempt, setAttempt] = useState(0);
+  // their own pick wins; until then, the country of their contact number (which may arrive after the first draw)
+  const [picked, setCountry] = useState("");
+  const country = picked || registrationDefault(phone);
   const [number, setNumber] = useState("");
   const [again, setAgain] = useState("");
   const [consent, setConsent] = useState(false);
@@ -20,18 +39,26 @@ export function IdentityGate({ name }: { name: string }) {
 
   useEffect(() => {
     let cancelled = false;
-    // if the check itself fails, the app stays usable and asks again next time
-    fetch("/api/me/identity").then((response) => response.ok ? response.json() : null)
-      .then((result) => { if (!cancelled && result && !result.submitted) setState({ readOnly: Boolean(result.readOnly) }); })
-      .catch(() => undefined);
-    return () => { cancelled = true; };
-  }, []);
+    let retry = 0;
+    fetch("/api/me/identity").then((response) => {
+      if (!response.ok) throw new Error("unavailable");
+      return response.json();
+    }).then((result) => { if (!cancelled) setState(result.submitted ? null : { status: "needed", readOnly: Boolean(result.readOnly) }); })
+      .catch(() => {
+        if (cancelled) return;
+        // one quiet retry first, so a passing network blip does not cover the app
+        if (attempt === 0) retry = window.setTimeout(() => setAttempt(1), 2500);
+        else setState({ status: "unavailable", readOnly: false });
+      });
+    return () => { cancelled = true; window.clearTimeout(retry); };
+  }, [attempt]);
+  useCoveredApp(Boolean(state));
+  // fetch every emblem as the sheet opens, so choosing a country shows its own at once
+  const [broken, setBroken] = useState<string[]>([]);
+  const showing = Boolean(state);
   useEffect(() => {
-    if (!state) return;
-    const previous = document.body.style.overflow;
-    document.body.style.overflow = "hidden";
-    return () => { document.body.style.overflow = previous; };
-  }, [state]);
+    if (showing) for (const choice of COUNTRY_CHOICES as Choice[]) if (choice.emblem) new Image().src = choice.emblem;
+  }, [showing]);
   if (!state) return null;
 
   const submit = async (event: React.FormEvent) => {
@@ -57,33 +84,49 @@ export function IdentityGate({ name }: { name: string }) {
   const typed = number.replace(/[\s\-/]/g, "").length;
   const live = country && typed >= (country === "BD" ? 10 : rule.length === 20 && country !== "TZ" ? 6 : rule.length) ? checkNationalId(country, number) : null;
 
+  const chosen = COUNTRY_CHOICES.find((choice: Choice) => choice.code === country) as Choice | undefined;
+  const hint = !country ? "Choose your country to continue." : live ? live.ok ? "Looks right." : live.error : rule.hint;
+
   return createPortal(<div className="idg-backdrop">
     <div className="idg-sheet" role="dialog" aria-modal="true" aria-labelledby="idg-title">
-      <span className="idg-icon"><ShieldCheck size={26} /></span>
-      {issued ? <>
+      <div className="idg-brand"><img src="/olyxee-mark.png" alt="" /><b>Olyxee</b><i /><img className="idg-word" src="/blackroid-logo-dark.png" alt="Blackroid" /></div>
+      {/* the chosen country's national emblem, or its flag where we have no emblem */}
+      <div className="idg-emblem" key={country || "none"}>
+        {chosen ? chosen.emblem && !broken.includes(chosen.code)
+          // if the picture cannot be loaded, the country's flag (which is built in) takes its place
+          ? <img src={chosen.emblem} alt={`${chosen.name} national emblem`} onError={() => setBroken((codes) => [...codes, chosen.code])} />
+          : <img className="flag" src={chosen.flag} alt={`${chosen.name} flag`} />
+          : <ShieldCheck size={30} />}
+      </div>
+      {state.status === "unavailable" ? <>
+        <h2 id="idg-title">We could not check your ID</h2>
+        <p>Ops needs to confirm your registration before you continue. Check your connection and try again.</p>
+        <button type="button" className="idg-primary" onClick={() => setAttempt((count) => count + 1)}>Try again</button>
+        <button type="button" className="idg-link" onClick={signOut}>Sign out</button>
+      </> : issued ? <>
         <h2 id="idg-title">Your company ID</h2>
         <p className="idg-number">{issued}</p>
         <p>It now appears on your ID card, with its barcode.</p>
         <button type="button" className="idg-primary" onClick={() => window.location.reload()}>Show my card</button>
       </> : <form onSubmit={submit} noValidate>
         <h2 id="idg-title">Verify your identity</h2>
-        <p>{name.split(" ")[0]}, add your national ID to receive your company ID. This is required to continue.</p>
-        <label>Country
-          <select value={country} onChange={(event) => { setCountry(event.target.value); setError(""); }} required>
-            <option value="" disabled>Choose your country</option>
-            {COUNTRY_CHOICES.map((choice: { code: string; name: string }) => <option key={choice.code} value={choice.code}>{choice.name}</option>)}
-          </select>
-        </label>
-        <label>{country ? rule.label : "ID number"}<input {...field} value={number} onChange={(event) => { setNumber(event.target.value); setError(""); }} disabled={!country} aria-invalid={live ? !live.ok : undefined} />
-          {country && <small className={live ? live.ok ? "idg-good" : "idg-bad" : ""}>{live ? live.ok ? "Looks right." : live.error : rule.hint}</small>}</label>
-        <label>Enter it again<input {...field} value={again} onChange={(event) => setAgain(event.target.value)} onPaste={(event) => event.preventDefault()} disabled={!country} /></label>
+        <p>{name.split(" ")[0]}, your company requires this before you can use Ops. <a className="idg-more" href={POLICY_PAGE} target="_blank" rel="noopener">Learn more</a></p>
+        <div className="idg-group">
+          <label><span>Country</span>
+            <select value={country} onChange={(event) => { setCountry(event.target.value); setNumber(""); setAgain(""); setError(""); }} required>
+              <option value="" disabled>Select</option>
+              {COUNTRY_CHOICES.map((choice: Choice) => <option key={choice.code} value={choice.code}>{choice.name}</option>)}
+            </select>
+          </label>
+          <label><span>ID number</span><input {...field} placeholder="Required" aria-label={country ? rule.label : "ID number"} value={number} onChange={(event) => { setNumber(event.target.value); setError(""); }} disabled={!country} aria-invalid={live ? !live.ok : undefined} /></label>
+          <label><span>Confirm</span><input {...field} placeholder="Enter it again" aria-label="Enter your ID number again" value={again} onChange={(event) => setAgain(event.target.value)} onPaste={(event) => event.preventDefault()} disabled={!country} /></label>
+        </div>
+        <small className={`idg-hint${live ? live.ok ? " idg-good" : " idg-bad" : ""}`}>{country && !live ? `${rule.label}: ${hint}` : hint}</small>
         <label className="idg-consent"><input type="checkbox" checked={consent} onChange={(event) => setConsent(event.target.checked)} />
-          <span>This is my own ID number. Olyxee may use it to issue my company ID. Only its last four characters and an unreadable fingerprint are kept.</span></label>
+          <span>This is my own number and may be used to issue my company ID.</span></label>
         {error && <p className="idg-error" role="alert">{error}</p>}
-        <button type="submit" className="idg-primary" disabled={busy || !country || !checkNationalId(country, number).ok || !again || !consent}>{busy ? "Saving…" : "Get my company ID"}</button>
-        {state.readOnly
-          ? <button type="button" className="idg-link" onClick={() => setState(null)}>Close (read-only preview)</button>
-          : <button type="button" className="idg-link" onClick={signOut}>Sign out</button>}
+        <button type="submit" className="idg-primary" disabled={busy || !country || !checkNationalId(country, number).ok || !again || !consent}>{busy ? "Saving…" : "Continue"}</button>
+        <div className="idg-foot"><button type="button" className="idg-link" onClick={signOut}>Sign out</button>{state.readOnly && <span>Read-only preview: nothing is saved</span>}</div>
       </form>}
     </div>
   </div>, document.body);

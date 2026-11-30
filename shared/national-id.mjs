@@ -55,6 +55,10 @@ export const ID_RULES = {
   BD: { label: "National ID number", hint: "10, 13 or 17 digits", length: 17, numeric: true, valid: (v) => /^(\d{10}|\d{13}|\d{17})$/.test(v) },
   AE: { label: "Emirates ID number", hint: "15 digits, starting 784", length: 15, numeric: true, valid: (v) => /^784\d{12}$/.test(v) },
   SA: { label: "National ID or Iqama number", hint: "10 digits, starting 1 or 2", length: 10, numeric: true, valid: (v) => /^[12]\d{9}$/.test(v) && luhn(v) },
+  SD: { label: "National number or passport number", hint: "11 digits, or a passport number such as P01234567", length: 11, valid: (v) => /^(\d{11}|[A-Z]\d{8})$/.test(v) },
+  // these two have no national ID card number, so the passport is asked for
+  GB: { label: "UK passport number", hint: "9 digits", length: 9, numeric: true, valid: (v) => digits(9).test(v) },
+  US: { label: "US passport number", hint: "9 characters, as printed on your passport", length: 9, valid: (v) => /^([A-Z]\d{8}|\d{9})$/.test(v) },
 };
 const OTHER_RULE = { label: "National ID or passport number", hint: "6 to 20 letters and digits, exactly as printed", length: 20,
   valid: (v) => /^[A-Z0-9]{6,20}$/.test(v) && (v.match(/\d/g) || []).length >= 4 };

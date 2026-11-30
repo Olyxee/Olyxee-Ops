@@ -17,17 +17,30 @@ const COUNTRIES = [
   { dial: "233", code: "GH", name: "Ghana", flag: svg(`${bands("#ce1126", "#fcd116", "#006b3f")}${star(45, 31, 11, "#000")}`) },
   { dial: "267", code: "BW", name: "Botswana", flag: svg(`<rect width='90' height='60' fill='#75aadb'/><rect y='22' width='90' height='16' fill='#fff'/><rect y='24.5' width='90' height='11' fill='#000'/>`) },
   { dial: "255", code: "TZ", name: "Tanzania", flag: svg(`<path d='M0 0H90L0 60Z' fill='#1eb53a'/><path d='M90 0V60H0Z' fill='#00a3dd'/><path d='M0 60L90 0' stroke='#fcd116' stroke-width='27'/><path d='M0 60L90 0' stroke='#000' stroke-width='19'/>`) },
+  { dial: "249", code: "SD", name: "Sudan", flag: svg(`${bands("#d21034", "#fff", "#000")}<path d='M0 0L36 30L0 60Z' fill='#007229'/>`) },
+  { dial: "1", code: "US", name: "United States", flag: svg(`${bands(...Array.from({ length: 13 }, (_, i) => (i % 2 ? "#fff" : "#b22234")))}<rect width='39' height='32.3' fill='#3c3b6e'/>${Array.from({ length: 9 }, (_, row) => Array.from({ length: row % 2 ? 5 : 6 }, (_, column) => star(3.25 + column * 6.5 + (row % 2 ? 3.25 : 0), 3.2 + row * 3.23, 1.5, "#fff")).join("")).join("")}`) },
   // no flag drawn yet: the strap carries the country's name
   { dial: "20", code: "EG", name: "Egypt" }, { dial: "254", code: "KE", name: "Kenya" }, { dial: "263", code: "ZW", name: "Zimbabwe" },
   { dial: "264", code: "NA", name: "Namibia" }, { dial: "266", code: "LS", name: "Lesotho" }, { dial: "268", code: "SZ", name: "Eswatini" },
   { dial: "258", code: "MZ", name: "Mozambique" }, { dial: "260", code: "ZM", name: "Zambia" }, { dial: "265", code: "MW", name: "Malawi" },
   { dial: "256", code: "UG", name: "Uganda" }, { dial: "250", code: "RW", name: "Rwanda" }, { dial: "251", code: "ET", name: "Ethiopia" },
   { dial: "91", code: "IN", name: "India" }, { dial: "880", code: "BD", name: "Bangladesh" }, { dial: "971", code: "AE", name: "UAE" },
-  { dial: "966", code: "SA", name: "Saudi Arabia" }, { dial: "44", code: "GB", name: "United Kingdom" }, { dial: "49", code: "DE", name: "Germany" },
+  { dial: "966", code: "SA", name: "Saudi Arabia" }, { dial: "44", code: "GB", name: "United Kingdom", flag: svg(`<rect width='90' height='60' fill='#012169'/><path d='M0 0L90 60M90 0L0 60' stroke='#fff' stroke-width='12'/><path d='M0 0L90 60M90 0L0 60' stroke='#c8102e' stroke-width='5'/><path d='M45 0V60M0 30H90' stroke='#fff' stroke-width='20'/><path d='M45 0V60M0 30H90' stroke='#c8102e' stroke-width='12'/>`) }, { dial: "49", code: "DE", name: "Germany" },
 ];
 
-/** The countries offered when someone registers their ID, by name, with "Other" last. */
-export const COUNTRY_CHOICES = [...COUNTRIES.map(({ code, name }) => ({ code, name })).sort((a, b) => a.name.localeCompare(b.name)), { code: "XX", name: "Other" }];
+// the countries people can register an ID from, in the order offered, with the national emblem where we have it
+const REGISTRATION = [["ZA", "/emblems/za.png"], ["PK", "/emblems/pk.png"], ["SD", "/emblems/sd.png"], ["GB", "/emblems/gb.png"], ["US", "/emblems/us.png"]];
+
+export const COUNTRY_CHOICES = REGISTRATION.map(([code, emblem]) => {
+  const country = COUNTRIES.find((item) => item.code === code);
+  return { code, name: country.name, flag: country.flag, emblem };
+});
+
+/** The country selected when the form opens: the one their contact number points to, otherwise South Africa. */
+export function registrationDefault(phone) {
+  const found = countryFromPhone(phone)?.code;
+  return COUNTRY_CHOICES.some((choice) => choice.code === found) ? found : "ZA";
+}
 
 export function countryByCode(code) {
   const found = COUNTRIES.find((country) => country.code === code);

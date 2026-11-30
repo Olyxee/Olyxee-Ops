@@ -59,3 +59,14 @@ test("made-up numbers are refused everywhere", () => {
 test("a country is required", () => {
   assert.equal(ok("", "12345678"), false);
 });
+
+test("Sudan, the UK and the United States", () => {
+  assert.equal(ok("SD", "11938472615"), true);
+  assert.equal(ok("SD", "P08472615"), true);
+  assert.equal(ok("SD", "1193847261"), false);
+  assert.equal(ok("GB", "528374619"), true);
+  assert.equal(ok("GB", "52837461"), false);
+  assert.equal(ok("US", "A48291753"), true);
+  assert.equal(ok("US", "528374619"), true);
+  assert.equal(ok("US", "AB8291753"), false);
+});

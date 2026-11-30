@@ -1,24 +1,45 @@
-/* The required ID step: an iOS-style sheet over the whole app. */
-.idg-backdrop { position: fixed; inset: 0; z-index: 1000; display: grid; place-items: center; overflow-y: auto; padding: 16px; background: rgba(8, 20, 35, .48); backdrop-filter: blur(10px); -webkit-backdrop-filter: blur(10px); font-family: -apple-system, BlinkMacSystemFont, "SF Pro Text", "Segoe UI", system-ui, sans-serif; }
-.idg-sheet { box-sizing: border-box; width: min(400px, 100%); padding: 24px 22px 16px; border-radius: 22px; background: #fff; box-shadow: 0 30px 70px rgba(0, 0, 0, .32); text-align: center; animation: idg-in .35s cubic-bezier(.2, .9, .3, 1.1) both; }
-.idg-sheet form { display: flex; flex-direction: column; gap: 12px; margin: 0; }
-.idg-icon { display: grid; place-items: center; width: 52px; height: 52px; margin: 0 auto 10px; border-radius: 16px; background: #e7f4ee; color: #0a7a52; }
-.idg-sheet h2 { margin: 0; color: #111a16; font-size: 20px; font-weight: 700; }
-.idg-sheet p { margin: 0; color: #55645d; font-size: 13.5px; line-height: 1.45; }
-.idg-sheet label { display: flex; flex-direction: column; gap: 5px; margin: 0; color: #33413a; font-size: 12.5px; font-weight: 600; text-align: left; }
-.idg-sheet select, .idg-sheet label input:not([type="checkbox"]) { box-sizing: border-box; width: 100%; height: 44px; margin: 0; padding: 0 12px; border: 1px solid #dde4e0; border-radius: 12px; background: #f6f8f7; color: #111a16; font: 500 15px inherit; }
-.idg-sheet select:focus, .idg-sheet input:focus { outline: 2px solid #0a7a52; outline-offset: 1px; }
-.idg-sheet input:disabled { opacity: .55; }
-.idg-sheet label small { color: #6f7f78; font-size: 11.5px; font-weight: 500; line-height: 1.35; }
-.idg-sheet label small.idg-good { color: #0a7a52; }
-.idg-sheet label small.idg-bad { color: #b3261e; }
-.idg-sheet label.idg-consent { flex-direction: row; align-items: flex-start; gap: 9px; font-weight: 500; line-height: 1.4; }
-.idg-sheet label.idg-consent input { flex: 0 0 auto; width: 17px; height: 17px; margin: 1px 0 0; accent-color: #0a7a52; }
-.idg-sheet p.idg-error { color: #b3261e; font-weight: 600; }
-.idg-sheet p.idg-number { margin: 12px 0; color: #111a16; font-size: 24px; font-weight: 800; letter-spacing: .06em; }
-.idg-primary { all: unset; box-sizing: border-box; display: block; width: 100%; margin-top: 4px; padding: 13px; border-radius: 13px; background: #0a7a52; color: #fff; font-size: 15px; font-weight: 600; text-align: center; cursor: pointer; }
-.idg-primary:disabled { opacity: .45; cursor: default; }
-.idg-link { all: unset; align-self: center; padding: 6px 10px; color: #6f7f78; font-size: 13px; cursor: pointer; }
-.idg-primary:focus-visible, .idg-link:focus-visible { outline: 2px solid #0a7a52; outline-offset: 2px; }
+/* The required ID step: one clean iOS-style sheet over the whole app. */
+.idg-backdrop { position: fixed; inset: 0; z-index: 2000; display: grid; place-items: safe center; overflow-y: auto; padding: 16px; background: rgba(10, 18, 30, .55); backdrop-filter: blur(18px) saturate(1.2); -webkit-backdrop-filter: blur(18px) saturate(1.2); font-family: -apple-system, BlinkMacSystemFont, "SF Pro Text", "Segoe UI", system-ui, sans-serif; letter-spacing: -.01em; }
+.idg-sheet { box-sizing: border-box; width: min(380px, 100%); padding: 20px 24px 14px; border-radius: 28px; background: #fff; box-shadow: 0 30px 80px rgba(0, 0, 0, .35); text-align: center; animation: idg-in .4s cubic-bezier(.2, .9, .3, 1.08) both; }
+.idg-sheet form { display: flex; flex-direction: column; margin: 0; }
+.idg-brand { display: flex; align-items: center; justify-content: center; gap: 7px; color: #111a24; font-size: 13px; }
+.idg-brand b { font-weight: 700; }
+.idg-brand img { width: 18px; height: 18px; }
+.idg-brand i { width: 1px; height: 14px; margin: 0 4px; background: #d6dbe2; }
+.idg-brand img.idg-word { width: 62px; height: auto; }
+.idg-emblem { display: grid; place-items: center; height: 76px; margin: 14px 0 10px; color: #0a6cff; animation: idg-emblem .4s cubic-bezier(.2, .9, .3, 1.15) both; }
+.idg-emblem > svg { box-sizing: content-box; padding: 17px; border-radius: 50%; background: #eef4ff; }
+.idg-emblem img { max-width: 120px; height: 76px; object-fit: contain; }
+.idg-emblem img.flag { width: 84px; height: 56px; border-radius: 8px; box-shadow: 0 0 0 1px rgba(0, 0, 0, .08), 0 6px 14px rgba(0, 0, 0, .14); }
+.idg-sheet h2 { margin: 0 0 4px; color: #0b1220; font-size: 21px; font-weight: 700; letter-spacing: -.025em; }
+.idg-sheet p { margin: 0 0 14px; color: #66707f; font-size: 13.5px; line-height: 1.45; }
+.idg-sheet a.idg-more { color: #0a6cff; font-weight: 600; text-decoration: none; white-space: nowrap; }
+.idg-sheet a.idg-more:hover { text-decoration: underline; }
+.idg-sheet a.idg-more:focus-visible { outline: 2px solid #0a6cff; outline-offset: 3px; border-radius: 4px; }
+
+/* the three fields as one grouped list */
+.idg-group { overflow: hidden; border-radius: 16px; background: #f2f3f7; }
+.idg-group label { display: grid; grid-template-columns: 92px minmax(0, 1fr); align-items: center; min-height: 48px; margin: 0; padding: 0 14px; text-align: left; }
+.idg-group label + label { border-top: 1px solid #e3e6ec; }
+.idg-group label > span { color: #0b1220; font-size: 14px; font-weight: 500; }
+.idg-sheet .idg-group :is(input, select) { box-sizing: border-box; width: 100%; height: 40px; margin: 0; padding: 0; border: 0; border-radius: 8px; outline: 0; background: transparent; box-shadow: none; color: #0b1220; font: 500 15px inherit; text-align: right; }
+.idg-sheet .idg-group select { text-align-last: right; cursor: pointer; }
+.idg-group label:focus-within { background: #e9f0fe; }
+.idg-sheet .idg-group input::placeholder { color: #a3abb8; font-weight: 400; }
+.idg-sheet .idg-group input:disabled { opacity: .5; }
+.idg-hint { display: block; min-height: 17px; margin: 7px 4px 10px; color: #7a8493; font-size: 12px; line-height: 1.4; text-align: left; }
+.idg-hint.idg-good { color: #14854a; }
+.idg-hint.idg-bad { color: #c62d21; }
+.idg-sheet label.idg-consent { display: flex; align-items: flex-start; gap: 9px; margin: 0 4px 14px; color: #3d4756; font-size: 12.5px; font-weight: 500; line-height: 1.4; text-align: left; }
+.idg-sheet label.idg-consent input { flex: 0 0 auto; width: 18px; height: 18px; margin: 0; accent-color: #0a6cff; }
+.idg-sheet p.idg-error { margin: 0 0 10px; color: #c62d21; font-weight: 600; }
+.idg-sheet p.idg-number { margin: 12px 0; color: #0b1220; font-size: 26px; font-weight: 800; letter-spacing: .08em; }
+.idg-primary { all: unset; box-sizing: border-box; display: block; width: 100%; padding: 13px; border-radius: 15px; background: #0a6cff; color: #fff; font-size: 15.5px; font-weight: 600; text-align: center; cursor: pointer; }
+.idg-primary:disabled { background: #e4e7ec; color: #98a1ae; cursor: not-allowed; }
+.idg-foot { display: flex; flex-direction: column; align-items: center; gap: 2px; margin-top: 6px; }
+.idg-foot span { color: #a3abb8; font-size: 11px; }
+.idg-link { all: unset; align-self: center; padding: 6px 10px; color: #66707f; font-size: 13px; font-weight: 500; cursor: pointer; }
+.idg-primary:focus-visible, .idg-link:focus-visible { outline: 2px solid #0a6cff; outline-offset: 2px; }
 @keyframes idg-in { from { transform: translateY(24px) scale(.97); opacity: 0; } to { transform: none; opacity: 1; } }
-@media (prefers-reduced-motion: reduce) { .idg-sheet { animation: none; } }
+@keyframes idg-emblem { from { transform: scale(.7); opacity: 0; } to { transform: none; opacity: 1; } }
+@media (prefers-reduced-motion: reduce) { .idg-sheet, .idg-emblem { animation: none; } }
