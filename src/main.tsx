@@ -1,6 +1,7 @@
 import React, { FormEvent, useEffect, useState } from "react";
 import { createRoot } from "react-dom/client";
 import App from "./App";
+import { IdentityGate } from "./IdentityGate";
 import "./index.css";
 import "./icloud.css";
 import "./logo-overrides.css";
@@ -88,7 +89,7 @@ function Root() {
   if(accountSetup)return <App/>;
   if(signIn)return <Login/>;
   if(authenticated===null)return <div className="login"><div className="login-card"><div className="loading-bar loading-profile-name"/><div className="loading-bar loading-profile-meta"/></div></div>;
-  return authenticated?<App/>:<Login/>;
+  return authenticated?<IdentityGate><App/></IdentityGate>:<Login/>;
 }
 
 createRoot(document.getElementById("root")!).render(

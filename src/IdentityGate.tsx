@@ -5,31 +5,20 @@ import { COUNTRY_CHOICES, registrationDefault } from "../shared/countries.mjs";
 import { checkNationalId, idRule } from "../shared/national-id.mjs";
 import "./identity.css";
 
-// Nobody can skip this. Until a person has registered their country and national ID number, this sheet covers the whole
-// app and nothing behind it can be clicked or reached with the keyboard. There is no close button. If the check itself
-// cannot be made, the app stays covered and offers to try again.
+// Nobody can skip this. Until a person has registered their country and national ID number, the app is not even
+// started: only this sheet is shown, with no close button, and the server refuses everything else. If the check cannot
+// be made, it offers to try again.
 
 const POLICY_PAGE = "/why-we-need-your-id.html";
 type Choice = { code: string; name: string; flag: string; emblem?: string };
 
-/** Switches off everything behind the sheet (which is drawn outside the app's own root). */
-function useCoveredApp(covered: boolean) {
-  useEffect(() => {
-    if (!covered) return;
-    const root = document.getElementById("root");
-    const previous = document.body.style.overflow;
-    root?.setAttribute("inert", "");
-    document.body.style.overflow = "hidden";
-    return () => { root?.removeAttribute("inert"); document.body.style.overflow = previous; };
-  }, [covered]);
-}
-
-export function IdentityGate({ name, phone }: { name: string; phone?: string }) {
-  const [state, setState] = useState<{ status: "needed" | "unavailable"; readOnly: boolean } | null>(null);
+export function IdentityGate({ children }: { children: React.ReactNode }) {
+  const [state, setState] = useState<{ status: "checking" | "registered" | "needed" | "unavailable"; readOnly: boolean }>({ status: "checking", readOnly: false });
+  const [me, setMe] = useState<{ name?: string; contactDetails?: string }>({});
   const [attempt, setAttempt] = useState(0);
   // their own pick wins; until then, the country of their contact number (which may arrive after the first draw)
   const [picked, setCountry] = useState("");
-  const country = picked || registrationDefault(phone);
+  const country = picked || registrationDefault(me.contactDetails);
   const [number, setNumber] = useState("");
   const [again, setAgain] = useState("");
   const [consent, setConsent] = useState(false);
@@ -40,26 +29,36 @@ export function IdentityGate({ name, phone }: { name: string; phone?: string }) 
   useEffect(() => {
     let cancelled = false;
     let retry = 0;
-    fetch("/api/me/identity").then((response) => {
+    const read = (path: string) => fetch(path).then((response) => {
+      // signed out meanwhile: let the app's own sign-in screen deal with it
+      if (response.status === 401) return null;
       if (!response.ok) throw new Error("unavailable");
       return response.json();
-    }).then((result) => { if (!cancelled) setState(result.submitted ? null : { status: "needed", readOnly: Boolean(result.readOnly) }); })
-      .catch(() => {
-        if (cancelled) return;
-        // one quiet retry first, so a passing network blip does not cover the app
-        if (attempt === 0) retry = window.setTimeout(() => setAttempt(1), 2500);
-        else setState({ status: "unavailable", readOnly: false });
-      });
+    });
+    read("/api/me/identity").then(async (result) => {
+      if (cancelled) return;
+      if (!result || result.submitted) return setState({ status: "registered", readOnly: false });
+      const person = await read("/api/me").catch(() => null);
+      if (cancelled) return;
+      setMe(person || {});
+      setState({ status: "needed", readOnly: Boolean(result.readOnly) });
+    }).catch(() => {
+      if (cancelled) return;
+      // one quiet retry first, so a passing network blip is not shown as a problem
+      if (attempt === 0) retry = window.setTimeout(() => setAttempt(1), 2500);
+      else setState({ status: "unavailable", readOnly: false });
+    });
     return () => { cancelled = true; window.clearTimeout(retry); };
   }, [attempt]);
-  useCoveredApp(Boolean(state));
   // fetch every emblem as the sheet opens, so choosing a country shows its own at once
   const [broken, setBroken] = useState<string[]>([]);
-  const showing = Boolean(state);
+  const showing = state.status === "needed";
   useEffect(() => {
     if (showing) for (const choice of COUNTRY_CHOICES as Choice[]) if (choice.emblem) new Image().src = choice.emblem;
   }, [showing]);
-  if (!state) return null;
+  if (state.status === "registered") return <>{children}</>;
+  if (state.status === "checking") return <div className="login"><div className="login-card"><div className="loading-bar loading-profile-name" /><div className="loading-bar loading-profile-meta" /></div></div>;
+  const name = me.name || "";
 
   const submit = async (event: React.FormEvent) => {
     event.preventDefault();
@@ -110,7 +109,7 @@ export function IdentityGate({ name, phone }: { name: string; phone?: string }) 
         <button type="button" className="idg-primary" onClick={() => window.location.reload()}>Show my card</button>
       </> : <form onSubmit={submit} noValidate>
         <h2 id="idg-title">Verify your identity</h2>
-        <p>{name.split(" ")[0]}, your company requires this before you can use Ops. <a className="idg-more" href={POLICY_PAGE} target="_blank" rel="noopener">Learn more</a></p>
+        <p>{name ? `${name.split(" ")[0]}, your` : "Your"} company requires this before you can use Ops. <a className="idg-more" href={POLICY_PAGE} target="_blank" rel="noopener">Learn more</a></p>
         <div className="idg-group">
           <label><span>Country</span>
             <select value={country} onChange={(event) => { setCountry(event.target.value); setNumber(""); setAgain(""); setError(""); }} required>

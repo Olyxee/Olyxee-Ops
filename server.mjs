@@ -38,6 +38,7 @@ import { checkUpload, createReceiveUpload, readStoredAsset, storeAsset } from ".
 import { assignableByLeader, leadsTeamOnProject, objectiveOwnersFor, peopleLedBy, validTeamIds } from "./shared/project-teams.mjs";
 import { registerPersonalCalendarRoutes } from "./server/services/personal-calendar/routes.mjs";
 import { registerIdentityRoutes } from "./server/services/identity/routes.mjs";
+import { createIdentityRequirement } from "./server/services/identity/require.mjs";
 import { objectiveProjectIds } from "./shared/member-projects.mjs";
 import { identitiesByEmail, identityFor, reissueNumbers } from "./server/services/identity/store.mjs";
 import { createPeopleLoader } from "./server/services/org/people-source.mjs";
@@ -211,8 +212,8 @@ async function getAppAccount(userId) {
 // DEVELOPMENT ONLY: see the app as another person, to check what they will see. Off unless DEV_VIEW_AS_EMAIL is set, never active
 // in production or on Vercel, only for a signed-in Superadmin, and strictly read-only (every change is refused).
 const devViewAsEmail = !isProduction && !process.env.VERCEL ? String(process.env.DEV_VIEW_AS_EMAIL || "").trim().toLowerCase() : "";
-const PICTURE_EXEMPT_PATHS = new Set(["/api/me/profile", "/api/presence/heartbeat"]);
-const requireAccount = async (request, response, next) => {
+const PICTURE_EXEMPT_PATHS = new Set(["/api/me/profile", "/api/presence/heartbeat", "/api/me/identity"]);
+const loadAccount = async (request, response, next) => {
   try {
     const devUserId = request.session?.userId ? null : await devSignedInUserId(request);
     if (devUserId) {
@@ -238,6 +239,9 @@ const requireAccount = async (request, response, next) => {
     return response.status(error.statusCode || 503).json({ error: error.message || "Account unavailable." });
   }
 };
+// Everyone must register their national ID before the app does anything else for them (see services/identity/require).
+const requireIdentity = createIdentityRequirement({ lookup: (email) => (orgDb ? identityFor(orgDb, email) : Promise.resolve({})) });
+const requireAccount = (request, response, next) => loadAccount(request, response, () => requireIdentity(request, response, next));
 
 const requireAdmin = (request, response, next) => {
   if (!["Superadmin", "Admin"].includes(request.appAccount?.app_role)) {

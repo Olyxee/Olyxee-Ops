@@ -43,3 +43,5 @@
 @keyframes idg-in { from { transform: translateY(24px) scale(.97); opacity: 0; } to { transform: none; opacity: 1; } }
 @keyframes idg-emblem { from { transform: scale(.7); opacity: 0; } to { transform: none; opacity: 1; } }
 @media (prefers-reduced-motion: reduce) { .idg-sheet, .idg-emblem { animation: none; } }
+/* the app is not behind the sheet any more, so the sheet brings the Ops wallpaper with it */
+.idg-backdrop { background-color: #1f6fd6; background-image: linear-gradient(rgba(10, 18, 30, .28), rgba(10, 18, 30, .28)), url("../attached_assets/image_1789783340211.png"); background-position: center; background-size: cover; }

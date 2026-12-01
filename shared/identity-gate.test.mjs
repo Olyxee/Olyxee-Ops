@@ -6,7 +6,7 @@ const gate = readFileSync(new URL("../src/IdentityGate.tsx", import.meta.url), "
 
 test("the ID step cannot be closed or got around", () => {
   assert.doesNotMatch(gate, /setState\(null\)\}|Close \(|idg-close|>Skip/);
-  assert.match(gate, /setAttribute\("inert", ""\)/);
+  assert.match(gate, /if \(state\.status === "registered"\) return <>\{children\}<\/>;/);
   assert.match(gate, /status: "unavailable"/);
 });
 
