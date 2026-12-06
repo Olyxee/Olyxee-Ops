@@ -124,14 +124,14 @@ test("bad input is rejected with a clear message and nothing is saved", async ()
   } finally { w.close(); }
 });
 
-test("a manager with a team starts with a Wednesday 17:00 stand-up and can move it or switch it off", async () => {
+test("a manager with a team starts with a Wednesday 10:30 stand-up and can move it or switch it off", async () => {
   const w = await boot();
   try {
     const december = () => w.call("manager", "GET", "/api/me/calendar?from=2026-12-01&to=2026-12-31");
     const standups = (body) => body.events.filter((event) => event.series === "standup").map((event) => `${event.date} ${event.startTime}`);
     const first = (await december()).body;
-    assert.deepEqual(first.standup, { weekday: 3, time: "17:00", enabled: true });
-    assert.equal(standups(first)[0], "2026-12-02 17:00");
+    assert.deepEqual(first.standup, { weekday: 3, time: "10:30", enabled: true });
+    assert.equal(standups(first)[0], "2026-12-02 10:30");
     assert.equal((await w.call("manager", "PUT", "/api/me/calendar/standup", { weekday: 1, time: "09:30" })).status, 200);
     assert.equal(standups((await december()).body)[0], "2026-12-07 09:30");
     assert.equal((await w.call("manager", "PUT", "/api/me/calendar/standup", { enabled: false })).status, 200);

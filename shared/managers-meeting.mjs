@@ -63,7 +63,7 @@ export function managersMeetings({ from, to, timeZone = MANAGERS_MEETING.timeZon
 }
 
 /** The weekly stand-up a manager with a team starts with. It is theirs to move or switch off. */
-export const DEFAULT_STANDUP = Object.freeze({ weekday: 3, time: "17:00", enabled: true }); // Wednesday
+export const DEFAULT_STANDUP = Object.freeze({ weekday: 3, time: "10:30", enabled: true }); // Wednesday
 export const STANDUP_TITLE = "Weekly stand-up";
 
 /** Stand-ups with a date in [from, to], at the manager's own local time. Past ones are marked done. */

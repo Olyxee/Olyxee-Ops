@@ -7,7 +7,8 @@ import "./ceo-schedule.css";
    both cards, so adding, editing, completing or deleting an event changes the calendar and the agenda together.
    Data is private to the signed-in account (enforced by the server). */
 
-type Standup = { weekday: number; time: string; enabled: boolean };
+type StandupAttendee = { name: string; email?: string; position?: string };
+type Standup = { weekday: number; time: string; enabled: boolean; attendees?: StandupAttendee[] };
 export type CeoEvent = { id: string; kind: string; title: string; date: string; startTime: string | null; endTime: string | null; location: string; detail: string; reminderMinutes: number | null; completed: boolean; completedAt: string | null ; recurring?: boolean ; series?: string };
 type Draft = { kind: string; title: string; date: string; allDay: boolean; startTime: string; endTime: string; location: string; detail: string; reminder: string };
 type ModalState = null | { mode: "create"; date: string } | { mode: "view" | "edit"; event: CeoEvent } | { mode: "agenda" } | { mode: "standup" };
@@ -116,7 +117,7 @@ const WEEKDAYS = ["Sunday", "Monday", "Tuesday", "Wednesday", "Thursday", "Frida
 
 /** A manager moves their weekly stand-up to another day or time, or switches it off. */
 function StandupSheet({ s, onClose }: { s: Schedule; onClose: () => void }) {
-  const [draft, setDraft] = useState<Standup>(s.standup || { weekday: 3, time: "17:00", enabled: true });
+  const [draft, setDraft] = useState<Standup>(s.standup || { weekday: 3, time: "10:30", enabled: true });
   const [busy, setBusy] = useState(false);
   const [error, setError] = useState("");
   const save = async () => { setBusy(true); setError(""); try { await s.changeStandup(draft); onClose(); s.report(draft.enabled ? `Stand-up set for ${WEEKDAYS[draft.weekday]}s at ${draft.time}` : "Weekly stand-up turned off"); } catch (problem) { setError(problem instanceof Error ? problem.message : "That could not be saved."); setBusy(false); } };
@@ -126,6 +127,7 @@ function StandupSheet({ s, onClose }: { s: Schedule; onClose: () => void }) {
       <label className="ceo-row"><span>Day</span><select value={draft.weekday} disabled={!draft.enabled} onChange={event => setDraft({ ...draft, weekday: Number(event.target.value) })}>{WEEKDAYS.map((day, index) => <option key={day} value={index}>{day}</option>)}</select></label>
       <label className="ceo-row"><span>Time</span><input type="time" value={draft.time} disabled={!draft.enabled} onChange={event => setDraft({ ...draft, time: event.target.value })} /></label>
     </div>
+    {s.standup?.attendees?.length ? <div className="ceo-group"><div className="ceo-row"><span>Meeting with</span><b>{s.standup.attendees.map(person => person.name).join(", ")}</b></div></div> : null}
     {error && <div className="notice" role="alert">{error}</div>}
   </Sheet>;
 }

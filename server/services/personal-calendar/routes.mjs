@@ -10,12 +10,23 @@ import { deleteEvent, getStandup, grantPersonalCalendar, hasPersonalCalendarAcce
  *   2. every query is scoped to the caller's own account, so nobody can read or change anyone else's events.
  * Only the CEO can give or take away a personal calendar. Managers also see the weekly managers' meeting.
  */
-export function registerPersonalCalendarRoutes(app, { db, requireAuth, requireAccount, hasTeam = async () => false }) {
+export function registerPersonalCalendarRoutes(app, { db, peoplePool = null, requireAuth, requireAccount, hasTeam = async () => false }) {
   const base = [requireAuth, requireAccount];
   const isCeo = async (request) => request.appAccount.app_role === "Superadmin" && holds(await getUserCapabilities(db, request.appAccount.id), "org.approve");
 
   const isManager = (request) => request.appAccount.app_role === "Manager";
-  const canUse = async (request) => isManager(request) || (await isCeo(request)) || (await hasPersonalCalendarAccess(db, request.appAccount.id));
+  const internProfile = async (request) => {
+    if (!peoplePool) return null;
+    const result = await peoplePool.query(`SELECT id, supervisor_account_id, supervisor_email FROM public.interns WHERE archived_at IS NULL AND lower(email) = lower($1) AND lower(coalesce(employment_status, '')) = 'active' LIMIT 1`, [request.appAccount.email]);
+    return result.rows[0] || null;
+  };
+  const canUse = async (request) => isManager(request) || (await isCeo(request)) || Boolean(await internProfile(request)) || (await hasPersonalCalendarAccess(db, request.appAccount.id));
+  const standupForManager = async (managerAccountId, managerOpsUserId, managerEmail = "") => {
+    const setting = await getStandup(db, managerOpsUserId);
+    if (!peoplePool || !managerAccountId) return setting;
+    const result = await peoplePool.query(`SELECT full_name AS name, email, position FROM public.interns WHERE archived_at IS NULL AND lower(coalesce(employment_status, '')) = 'active' AND (supervisor_account_id = $1 OR lower(trim(coalesce(supervisor_email, ''))) = lower(trim($2))) ORDER BY full_name`, [managerAccountId, managerEmail]);
+    return { ...setting, attendees: result.rows.map((row) => ({ name: row.name, email: row.email, position: row.position || "Intern" })) };
+  };
 
   const guard = (handler, { needsReady = true, ceoOnly = false } = {}) => async (request, response) => {
     try {
@@ -49,14 +60,23 @@ export function registerPersonalCalendarRoutes(app, { db, requireAuth, requireAc
     const events = await listEvents(db, { ownerUserId: request.appAccount.id, from, to });
     let standup = null;
     // The managers' meeting is on every manager's calendar and on the CEO's.
-    if (isManager(request) || (await isCeo(request))) {
+    if (isManager(request) || (await isCeo(request)) || (await internProfile(request))) {
       // Shown in the person's local time: from their contact number, otherwise the device they are using.
       const device = validTimeZone(String(request.query.tz || "")) ? String(request.query.tz) : undefined;
       const timeZone = timeZoneFromPhone(request.appAccount.profile_data?.contactDetails) || device;
       events.push(...managersMeetings({ from, to, timeZone }));
       if (isManager(request) && (await hasTeam(request.appAccount))) {
-        standup = await getStandup(db, request.appAccount.id);
+        const manager = peoplePool ? (await peoplePool.query("SELECT id FROM public.workspace_accounts WHERE lower(email) = lower($1) LIMIT 1", [request.appAccount.email])).rows[0] : null;
+        standup = await standupForManager(manager?.id, request.appAccount.id, request.appAccount.email);
         events.push(...standupMeetings({ from, to, setting: standup, timeZone }));
+      } else if (await internProfile(request)) {
+        const intern = await internProfile(request);
+        const manager = peoplePool ? (await peoplePool.query("SELECT id, email FROM public.workspace_accounts WHERE ($1::bigint IS NOT NULL AND id = $1) OR lower(email) = lower($2) LIMIT 1", [intern.supervisor_account_id, intern.supervisor_email || ""])).rows[0] : null;
+        const managerOps = manager ? (await db.query("SELECT id FROM public.ops_users WHERE lower(email) = lower($1) LIMIT 1", [manager.email])).rows[0] : null;
+        if (managerOps) {
+          standup = await getStandup(db, managerOps.id);
+          events.push(...standupMeetings({ from, to, setting: standup, timeZone }));
+        }
       }
       events.sort((a, b) => a.date.localeCompare(b.date) || String(a.startTime || "").localeCompare(String(b.startTime || "")));
     }

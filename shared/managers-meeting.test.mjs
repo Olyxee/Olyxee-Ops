@@ -36,9 +36,9 @@ test("past meetings are marked done, an unknown zone falls back to South Africa,
   assert.deepEqual(managersMeetings({ from: "bad", to: "2026-12-01", now }), []);
 });
 
-test("the stand-up is every Wednesday at 17:00 unless the manager moves it or turns it off", () => {
+test("the stand-up is every Wednesday at 10:30 unless the manager moves it or turns it off", () => {
   const range = { from: "2026-12-01", to: "2026-12-31", now };
-  assert.deepEqual(standupMeetings(range).map((event) => `${event.date} ${event.startTime}`), ["02", "09", "16", "23", "30"].map((d) => `2026-12-${d} 17:00`));
+  assert.deepEqual(standupMeetings(range).map((event) => `${event.date} ${event.startTime}`), ["02", "09", "16", "23", "30"].map((d) => `2026-12-${d} 10:30`));
   assert.deepEqual(standupMeetings({ ...range, setting: { weekday: 1, time: "09:15", enabled: true } }).map((event) => event.date), ["2026-12-07", "2026-12-14", "2026-12-21", "2026-12-28"]);
   assert.deepEqual(standupMeetings({ ...range, setting: { weekday: 3, time: "17:00", enabled: false } }), []);
 });

@@ -477,6 +477,7 @@ if (orgDb) registerIdentityRoutes(app, {
 // The CEO's private calendar and agenda (own table, own account only; see server/services/personal-calendar).
 if (orgDb) registerPersonalCalendarRoutes(app, {
   db: orgDb,
+  peoplePool,
   requireAuth,
   requireAccount,
   // Someone has a team when people report to them or they supervise interns.
