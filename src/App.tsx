@@ -1126,7 +1126,9 @@ export function InternTaskDetail({task,user,team,repositoryUrl,onBack,update,ref
     const [saving,setSaving]=useState(false); const [error,setError]=useState(""); const [attempted,setAttempted]=useState(false);
      useEffect(()=>{const previousOverflow=document.body.style.overflow;document.body.style.overflow="hidden";return()=>{document.body.style.overflow=previousOverflow}},[]);
     const departmentOptions=functionNames?.length?[...functionNames]:[...OFFICIAL_DEPARTMENTS];
-      const people=team.filter(person=>isCurrentTeamMember(person)&&departmentIds.includes(person.department)&&person.active!==false);
+     // A manager can hand work to any direct report, including an intern whose
+     // organisational function is recorded separately from the manager's.
+     const people=team.filter(person=>isCurrentTeamMember(person)&&person.active!==false&&(departmentIds.includes(person.department)||(isManager(user)&&person.reportsTo===user.id)));
      const filteredPeople=people.filter(person=>!peopleSearch.trim()||[person.name,person.department,person.position,person.role].some(value=>value?.toLowerCase().includes(peopleSearch.trim().toLowerCase())));
     const validGithubUrl=/^https:\/\/(www\.)?github\.com\/.+/i.test(githubUrl.trim());
      const goToAssignment=()=>{setAttempted(true);setError("");if(!title.trim()){setError("Enter a task name.");return}if(!project){setError("Choose a project.");return}if(!validGithubUrl){setError("The selected project needs a valid GitHub link.");return}if(!due){setError("Choose a due date.");return}setAttempted(false);setStep(2)};

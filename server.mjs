@@ -1517,8 +1517,12 @@ async function isAssignablePerson(externalId) {
   return Boolean(opsAccount.rowCount);
 }
 
-async function assigneeBelongsToDepartments(externalId, departmentIds) {
+async function assigneeBelongsToDepartments(externalId, departmentIds, identity = null) {
   if (!externalId || !peoplePool) return false;
+  // Managers may assign directly to anyone who reports to them (including
+  // interns). Their organisational assignment can legitimately use a
+  // different function name than the manager's task function.
+  if (identity?.role === "Manager" && identity.reportIds?.includes(externalId)) return true;
   const match = /^(intern|account)-(\d+)$/.exec(externalId);
   if (!match) return false;
   const [, kind, rawId] = match;
@@ -1897,7 +1901,7 @@ app.post("/api/tasks", requireAuth, requireAccount, async (request, response) =>
     return response.status(403).json({ error: "Managers must include their own department on a task." });
   }
   if ((await Promise.all(assigneeIds.map((id) => isAssignablePerson(id)))).some((valid) => !valid)) return response.status(400).json({ error: "Choose active assignees." });
-  if ((await Promise.all(assigneeIds.map((id) => assigneeBelongsToDepartments(id, departmentIds)))).some((valid) => !valid)) {
+  if ((await Promise.all(assigneeIds.map((id) => assigneeBelongsToDepartments(id, departmentIds, identity)))).some((valid) => !valid)) {
     return response.status(400).json({ error: "Every assignee must belong to a participating department." });
   }
   if (taskLeadId && !assigneeIds.includes(taskLeadId)) return response.status(400).json({ error: "The Task Lead must be one of the assignees." });
@@ -1994,7 +1998,7 @@ app.patch("/api/tasks/:id", requireAuth, requireAccount, async (request, respons
   if (metadataRequested && (await Promise.all(assigneeIds.map((id) => isAssignablePerson(id)))).some((valid) => !valid)) {
     return response.status(400).json({ error: "Choose active assignees." });
   }
-  if (metadataRequested && (await Promise.all(assigneeIds.map((id) => assigneeBelongsToDepartments(id, departmentIds)))).some((valid) => !valid)) {
+  if (metadataRequested && (await Promise.all(assigneeIds.map((id) => assigneeBelongsToDepartments(id, departmentIds, identity)))).some((valid) => !valid)) {
     return response.status(400).json({ error: "Every assignee must belong to a participating department." });
   }
   if (metadataRequested && identity.role === "Manager" && !departmentInList(departmentIds, identity.department)) {

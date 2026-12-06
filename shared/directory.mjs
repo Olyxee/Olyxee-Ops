@@ -23,11 +23,17 @@ export function withDirectory(everyone, full, { activity = false } = {}) {
 
 /** The people someone works closely with: their manager, the people reporting to them, then the rest of their function. */
 export function closeColleagues(me, people, { unassigned = "Unassigned" } = {}) {
-  const rank = (person) => (person.id === me.reportsTo ? 0 : person.reportsTo === me.id ? 1 : 2);
+  // Keep the manager's immediate circle together: manager, direct reports,
+  // peers at the same reporting level, then the wider function.
+  const sameLevel = (person) => me.reportsTo
+    ? person.reportsTo === me.reportsTo
+    : !person.reportsTo && person.department === me.department;
+  const rank = (person) => (person.id === me.reportsTo ? 0 : person.reportsTo === me.id ? 1 : sameLevel(person) ? 2 : 3);
   return people
     .filter((person) => person.id !== me.id && isCurrent(person) && (
       person.id === me.reportsTo
       || person.reportsTo === me.id
+      || sameLevel(person)
       || Boolean(me.department && me.department !== unassigned && person.department === me.department)
     ))
     .sort((a, b) => rank(a) - rank(b) || String(a.name).localeCompare(String(b.name)));
