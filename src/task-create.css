@@ -81,6 +81,22 @@ body .task-create-modal .modal-foot .btn.primary:hover{background:#000;border-co
   .task-create-modal .task-department-options{grid-template-columns:1fr}
   .task-create-modal .task-department-options>label:nth-child(odd){border-right:0}
   .task-create-progress>div b{display:none}
+  .task-create-modal .modal-head{padding-top:max(12px,env(safe-area-inset-top));}
+  .task-create-modal .modal-body{padding-left:12px;padding-right:12px;}
+  .task-create-modal .modal-foot{padding-left:12px;padding-right:12px;}
+  .task-create-progress{margin-bottom:14px;padding:0 2px;}
+  .task-create-progress>i{min-width:18px;margin:0 7px;}
+  .task-create-modal .obj-form{gap:10px;}
+  .task-create-modal .obj-title{padding:15px 15px 5px;font-size:19px;}
+  .task-create-modal .obj-desc{padding:4px 15px 13px;font-size:14px;}
+  .task-create-modal .obj-row{min-height:52px;padding:8px 14px;font-size:14px;}
+  .task-create-modal .obj-fold-body{padding-left:12px;padding-right:12px;}
+  .task-project-picker{padding-left:14px;padding-right:14px;}
+  .task-project-chips{overflow-x:auto;scroll-snap-type:x proximity;padding-bottom:7px;margin-right:-14px;padding-right:14px;}
+  .task-project-chips button{min-height:44px;scroll-snap-align:start;}
+  .task-create-modal .task-picker-results>label{min-height:58px;padding-top:12px;padding-bottom:12px;}
+  .task-create-modal .task-picker-results input{width:20px;height:20px;}
+  .task-create-modal .task-create-assignment-intro{padding:13px 14px;}
 }
 @keyframes task-create-sheet-in{from{opacity:0;transform:translateY(28px)}to{opacity:1;transform:translateY(0)}}
 @media(prefers-reduced-motion:reduce){
