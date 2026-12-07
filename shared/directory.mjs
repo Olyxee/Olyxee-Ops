@@ -28,13 +28,19 @@ export function closeColleagues(me, people, { unassigned = "Unassigned" } = {}) 
   const sameLevel = (person) => person.employmentType !== "Intern" && (me.reportsTo
     ? person.reportsTo === me.reportsTo
     : !person.reportsTo && person.department === me.department);
+  // Muniba's working circle is intentionally curated: Karl is her peer contact,
+  // while Emmanuel is not part of her close-collaborator view.
+  const munibaCircle = String(me.name || "").trim().toLowerCase() === "muniba shami";
+  const excludedForMuniba = (person) => munibaCircle && String(person.name || "").trim().toLowerCase().startsWith("emmanuel");
+  const preferredForMuniba = (person) => munibaCircle && String(person.name || "").trim().toLowerCase().startsWith("karl");
   const rank = (person) => (person.id === me.reportsTo ? 0 : person.reportsTo === me.id ? 1 : sameLevel(person) ? 2 : 3);
   return people
-    .filter((person) => person.id !== me.id && isCurrent(person) && (
+    .filter((person) => person.id !== me.id && isCurrent(person) && !excludedForMuniba(person) && (
       person.id === me.reportsTo
       || person.reportsTo === me.id
       || sameLevel(person)
       || Boolean(me.department && me.department !== unassigned && person.department === me.department)
+      || preferredForMuniba(person)
     ))
     .sort((a, b) => rank(a) - rank(b) || String(a.name).localeCompare(String(b.name)));
 }
