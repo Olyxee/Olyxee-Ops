@@ -50,6 +50,22 @@
 .task-project-chips button>svg{color:#0a7a52;flex:0 0 auto}
 .task-ios-form{gap:14px}
 .task-ios-form .obj-group{box-shadow:0 1px 2px rgba(28,43,35,.03)}
+/* Manager task composer uses the neutral Olyxee palette: white, black and greys. */
+body .task-create-modal .task-create-title b{color:#111}
+body .task-create-modal .task-create-title-icon{background:#f1f1f3;color:#1d1d1f}
+body .task-create-modal .task-create-progress>div.is-active{color:#1d1d1f}
+body .task-create-modal .task-create-progress>div.is-active>span{border-color:#8e8e93;background:#f1f1f3;color:#1d1d1f}
+body .task-create-modal .task-create-progress>div.is-complete>span{border-color:#6e6e73;background:#6e6e73;color:#fff}
+body .task-create-modal .obj-title:focus-visible,body .task-create-modal .obj-desc:focus-visible{box-shadow:inset 0 0 0 2px #8e8e93}
+body .task-create-modal .obj-row input[type=date],body .task-create-modal .obj-row select{color:#1d1d1f}
+body .task-create-modal .obj-row input[type=date]:focus-visible,body .task-create-modal .obj-row select:focus-visible{outline-color:#8e8e93}
+body .task-create-modal .obj-fold-label i{background:#6e6e73;color:#fff}
+body .task-create-modal .obj-fold-head:focus-visible{outline-color:#8e8e93}
+body .task-create-modal .obj-add:focus{outline-color:#8e8e93}
+body .task-create-modal .task-project-chips button.selected{background:#f1f1f3;border-color:#6e6e73;color:#1d1d1f}
+body .task-create-modal .task-project-chips button>svg{color:#1d1d1f}
+body .task-create-modal .modal-foot .btn.primary{background:#1d1d1f;border-color:#1d1d1f;color:#fff;box-shadow:0 2px 5px rgba(0,0,0,.16)}
+body .task-create-modal .modal-foot .btn.primary:hover{background:#000;border-color:#000}
 @keyframes task-create-in{from{opacity:0;transform:translateY(14px) scale(.985)}to{opacity:1;transform:translateY(0) scale(1)}}
 @keyframes task-create-backdrop-in{from{opacity:0}to{opacity:1}}
 @keyframes task-create-content-in{from{opacity:0;transform:translateX(7px)}to{opacity:1;transform:translateX(0)}}
