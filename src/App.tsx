@@ -1129,6 +1129,8 @@ export function InternTaskDetail({task,user,team,repositoryUrl,onBack,update,ref
        const [priority,setPriority]=useState<Task["priority"]>("Normal");
     const [due,setDue]=useState("");
     const [saving,setSaving]=useState(false); const [error,setError]=useState(""); const [attempted,setAttempted]=useState(false);
+     const [openSection,setOpenSection]=useState<string|null>("progress");
+     const toggleSection=(key:string)=>setOpenSection(current=>current===key?null:key);
      useEffect(()=>{const previousOverflow=document.body.style.overflow;document.body.style.overflow="hidden";return()=>{document.body.style.overflow=previousOverflow}},[]);
     const departmentOptions=functionNames?.length?[...functionNames]:[...OFFICIAL_DEPARTMENTS];
      // A manager can hand work to any direct report, including an intern whose
@@ -1155,15 +1157,26 @@ export function InternTaskDetail({task,user,team,repositoryUrl,onBack,update,ref
           <div className={step===2?"is-active":""}><span>2</span><b>Assign people</b></div>
         </div>
        <div className="form-grid task-create-form" key={step}>
-          {step===1?<>
-            <label className="form-label task-create-wide">Task name<input className="input" autoFocus value={title} onChange={event=>setTitle(event.target.value)} placeholder="What needs to get done?"/></label>
-            <label className="form-label task-create-wide">Description <span className="task-create-optional">Optional</span><textarea className="textarea" rows={2} value={desc} onChange={event=>setDesc(event.target.value)} placeholder="Add context or describe the expected outcome."/></label>
-            <label className="form-label task-create-wide">Progress checklist <span className="task-create-optional">Optional · one item per line</span><textarea className="textarea" rows={4} value={checklistText} onChange={event=>setChecklistText(event.target.value)} placeholder={"Paste steps here…\nResearch the brief\nBuild the first draft\nShare for review"}/><small className="row-meta">Interns can tick each item as they make progress.</small></label>
-            <label className="form-label">Project<select className="select" value={project} onChange={event=>{const name=event.target.value;setProject(name);setGithubUrl(projects.find(item=>item.name===name)?.githubUrl||"")}}><option value="">Select a project</option>{projectNames.map(name=><option key={name}>{name}</option>)}</select></label>
-            <label className="form-label">Priority<select className="select" value={priority} onChange={event=>setPriority(event.target.value as Task["priority"])}>{["Low","Normal","High","Urgent"].map(value=><option key={value}>{value}</option>)}</select></label>
-            <label className="form-label task-create-wide">GitHub link *<input className="input" type="url" value={githubUrl} aria-invalid={attempted&&!validGithubUrl} onChange={event=>setGithubUrl(event.target.value)} placeholder="https://github.com/organization/repository/issues/123"/>{attempted&&!validGithubUrl&&<span className="person-field-error">Enter a valid GitHub link.</span>}</label>
-            <label className="form-label">Due date *<input className="input" type="date" min={currentDate()} value={due} aria-invalid={attempted&&!due} onChange={event=>setDue(event.target.value)}/>{attempted&&!due&&<span className="person-field-error">Due date is required.</span>}</label>
-          </>:<>
+          {step===1?<div className="obj-form task-ios-form task-create-wide">
+            <div className="obj-group">
+              <input className="obj-title" autoFocus value={title} onChange={event=>setTitle(event.target.value)} placeholder="Task title" aria-label="Task title"/>
+              <textarea className="obj-desc" rows={2} value={desc} onChange={event=>setDesc(event.target.value)} placeholder="What does good look like? Add a short brief." aria-label="Task description"/>
+            </div>
+            <div className="obj-group obj-rows">
+              <label className="obj-row"><span>Project</span><select value={project} onChange={event=>{const name=event.target.value;setProject(name);setGithubUrl(projects.find(item=>item.name===name)?.githubUrl||"")}}><option value="">Choose project</option>{projectNames.map(name=><option key={name}>{name}</option>)}</select></label>
+              <label className="obj-row"><span>Due date</span><input type="date" min={currentDate()} value={due} aria-invalid={attempted&&!due} onChange={event=>setDue(event.target.value)}/></label>
+              <label className="obj-row"><span>Priority</span><select value={priority} onChange={event=>setPriority(event.target.value as Task["priority"])}>{["Low","Normal","High","Urgent"].map(value=><option key={value}>{value}</option>)}</select></label>
+            </div>
+            <div className="obj-group obj-rows">
+              <ObjectiveFold label="Progress checklist" icon={<ListTodo size={16}/>} summary={parseChecklistLines(checklistText).length?`${parseChecklistLines(checklistText).length} steps`:"Optional"} open={openSection==="progress"} onToggle={()=>toggleSection("progress")}>
+                <textarea className="obj-add" rows={4} value={checklistText} onChange={event=>setChecklistText(event.target.value)} placeholder={"Paste steps here, one per line…\nResearch the brief\nBuild the first draft\nShare for review"} aria-label="Progress checklist"/>
+                <p className="obj-hint">Interns can tick each step and leave a progress note as they work.</p>
+              </ObjectiveFold>
+              <ObjectiveFold label="GitHub link" icon={<Github size={16}/>} summary={githubUrl?"Added":"Required"} open={openSection==="github"} onToggle={()=>toggleSection("github")}>
+                <input className="input" type="url" value={githubUrl} aria-invalid={attempted&&!validGithubUrl} onChange={event=>setGithubUrl(event.target.value)} placeholder="https://github.com/organization/repository/issues/123"/>{attempted&&!validGithubUrl&&<span className="person-field-error">Enter a valid GitHub link.</span>}
+              </ObjectiveFold>
+            </div>
+          </div>:<>
             <div className="task-create-assignment-intro task-create-wide"><b>Who should work on this?</b><span>Select functions first, then choose people from those teams.</span></div>
             <div className="form-label task-department-picker task-create-wide"><span>Functions * <small>{departmentIds.length} selected</small></span><div className="task-picker-results task-department-options">{departmentOptions.map(name=>{const required=isManager(user)&&name===user.department;return <label key={name}><input type="checkbox" checked={departmentIds.includes(name)} disabled={required} onChange={event=>toggleDepartment(name,event.target.checked)}/><span><b>{name}</b>{required&&<small>Your function is required</small>}</span></label>})}</div>{attempted&&!departmentIds.length&&<span className="person-field-error">Choose at least one function.</span>}</div>
             <div className="form-label task-assignee-picker task-create-wide"><span>People <small>{assigneeIds.length?`${assigneeIds.length} selected`:"Optional"}</small></span><input className="input" value={peopleSearch} onChange={event=>setPeopleSearch(event.target.value)} placeholder="Search team members…"/><div className="task-picker-results">{filteredPeople.map(person=><label key={person.id}><input type="checkbox" checked={assigneeIds.includes(person.id)} onChange={event=>toggleAssignee(person.id,event.target.checked)}/><span><b>{person.name}</b><small>{person.department} · {person.position||person.role}</small></span></label>)}{!filteredPeople.length&&<small className="task-picker-empty">Select a function to see available collaborators.</small>}</div></div>
