@@ -1893,6 +1893,9 @@ app.post("/api/tasks", requireAuth, requireAccount, async (request, response) =>
   const taskLeadId = String(request.body.taskLeadId || "").trim() || null;
   const startDate = new Date().toLocaleDateString("en-CA", { timeZone: "Africa/Johannesburg" });
   const deliverables = String(request.body.deliverables || "").trim().slice(0, 5000) || null;
+  const checklist = Array.isArray(request.body.checklist)
+    ? request.body.checklist.map((item) => String(item?.text || item || "").trim().slice(0, 200)).filter(Boolean).slice(0, 50)
+    : [];
   if (!title || !project) return response.status(400).json({ error: "Task name and project are required." });
   if (!/^https:\/\/(www\.)?github\.com\/.+/i.test(githubUrl)) return response.status(400).json({ error: "A valid GitHub link is required." });
   if (!dueDate || !/^\d{4}-\d{2}-\d{2}$/.test(dueDate)) return response.status(400).json({ error: "Due date is required." });
@@ -1919,6 +1922,7 @@ app.post("/api/tasks", requireAuth, requireAccount, async (request, response) =>
     await client.query("INSERT INTO public.task_departments (task_id, department_id) SELECT $1, unnest($2::text[]) ON CONFLICT DO NOTHING", [result.rows[0].id, departmentIds]);
     if (assigneeIds.length) await client.query("INSERT INTO public.task_assignees (task_id, assignee_external_id, assignment_role) SELECT $1, unnest($2::text[]), 'assignee' ON CONFLICT DO NOTHING", [result.rows[0].id, assigneeIds]);
     if (taskLeadId) await client.query("INSERT INTO public.task_assignees (task_id, assignee_external_id, assignment_role) VALUES ($1,$2,'lead') ON CONFLICT (task_id, assignee_external_id) DO UPDATE SET assignment_role='lead'", [result.rows[0].id, taskLeadId]);
+    for (const text of checklist) await client.query("INSERT INTO public.task_checklist_items (task_id, text) VALUES ($1,$2)", [result.rows[0].id, text]);
     const createdTask = { ...result.rows[0], department_ids: departmentIds, assignee_external_ids: assigneeIds, task_lead_id: taskLeadId };
     await recordTaskActivity(client, result.rows[0].id, identity, "Task created", { assigneeIds, departmentIds, priority, dueDate });
     for (const assignedId of assigneeIds) {
