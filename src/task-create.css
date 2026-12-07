@@ -41,6 +41,15 @@
 .task-create-modal .task-picker-results input{width:18px;height:18px;accent-color:#578f80}
 .task-picker-empty{padding:18px;color:#83918c;text-align:center}
 .task-create-modal .modal-foot .btn.primary{display:inline-flex;align-items:center;gap:6px}
+.task-project-picker{padding:14px 16px 12px;border-top:1px solid #e6ebe8;background:#f4f6f5}
+.task-project-picker-head{display:flex;align-items:baseline;justify-content:space-between;margin-bottom:8px;color:#17211c;font-size:15px;font-weight:500}
+.task-project-picker-head small{color:#8a9892;font-size:12px;font-weight:500}
+.task-project-chips{padding:0 0 2px;gap:8px}
+.task-project-chips button{padding:6px 12px 6px 6px;background:#fff;border-color:#e6ebe8;font-size:13px}
+.task-project-chips button.selected{background:#e7f4ee;border-color:#0a7a52;color:#0a5c3d}
+.task-project-chips button>svg{color:#0a7a52;flex:0 0 auto}
+.task-ios-form{gap:14px}
+.task-ios-form .obj-group{box-shadow:0 1px 2px rgba(28,43,35,.03)}
 @keyframes task-create-in{from{opacity:0;transform:translateY(14px) scale(.985)}to{opacity:1;transform:translateY(0) scale(1)}}
 @keyframes task-create-backdrop-in{from{opacity:0}to{opacity:1}}
 @keyframes task-create-content-in{from{opacity:0;transform:translateX(7px)}to{opacity:1;transform:translateX(0)}}

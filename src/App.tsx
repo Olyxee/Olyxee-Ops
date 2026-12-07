@@ -1163,7 +1163,11 @@ export function InternTaskDetail({task,user,team,repositoryUrl,onBack,update,ref
               <textarea className="obj-desc" rows={2} value={desc} onChange={event=>setDesc(event.target.value)} placeholder="What does good look like? Add a short brief." aria-label="Task description"/>
             </div>
             <div className="obj-group obj-rows">
-              <label className="obj-row"><span>Project</span><select value={project} onChange={event=>{const name=event.target.value;setProject(name);setGithubUrl(projects.find(item=>item.name===name)?.githubUrl||"")}}><option value="">Choose project</option>{projectNames.map(name=><option key={name}>{name}</option>)}</select></label>
+              <section className="task-project-picker" aria-label="Project">
+                <div className="task-project-picker-head"><span>Project</span><small>{project?"Selected":"Choose a project"}</small></div>
+                <div className="obj-projects task-project-chips">{projects.map(item=>{const selected=project===item.name;return <button type="button" key={item.id} className={selected?"selected":""} aria-pressed={selected} onClick={()=>{setProject(item.name);setGithubUrl(item.githubUrl||"")}}><ProjectLogo project={item} size={30}/><span>{item.name}</span>{selected&&<Check size={14}/>}</button>})}{!projects.length&&<em>No active projects are available.</em>}</div>
+                {attempted&&!project&&<span className="person-field-error">Choose a project.</span>}
+              </section>
               <label className="obj-row"><span>Due date</span><input type="date" min={currentDate()} value={due} aria-invalid={attempted&&!due} onChange={event=>setDue(event.target.value)}/></label>
               <label className="obj-row"><span>Priority</span><select value={priority} onChange={event=>setPriority(event.target.value as Task["priority"])}>{["Low","Normal","High","Urgent"].map(value=><option key={value}>{value}</option>)}</select></label>
             </div>
