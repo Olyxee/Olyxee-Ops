@@ -523,7 +523,8 @@ function UnifiedWorkspace({presence,online,functions,ceoSchedule,flash,user,team
   const welcomeTitle=`${dayGreeting()}, ${user.name.split(" ")[0]}.`;
   const intern=employmentOf(user)==="Intern";
   const managerHasPeople=isManager(user)&&team.some(person=>person.id!==user.id&&manages(user,person)&&isCurrentTeamMember(person));
-  const managerWork=managerHasPeople?tasks.filter(task=>!['Completed','Cancelled'].includes(task.status)).slice(0,3):[];
+  const managerPeopleIds=managerHasPeople?new Set(team.filter(person=>person.id!==user.id&&manages(user,person)&&isCurrentTeamMember(person)).map(person=>person.id)):new Set<string>();
+  const managerWork=managerHasPeople?tasks.filter(task=>!['Completed','Cancelled'].includes(task.status)&&taskAssignees(task).some(id=>managerPeopleIds.has(id))).slice(0,3):[];
   const showActivity=isAdmin(user)||isManager(user);
   // work a manager hands an intern through a weekly objective reaches them as a task (same record, same checkpoints)
   const assignedAsTasks=intern?scopedObjectives:[];
