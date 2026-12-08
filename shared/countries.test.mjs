@@ -16,8 +16,8 @@ test("nothing is guessed from a local or missing number", () => {
   assert.equal(countryFromPhone(undefined), null);
 });
 
-test("registration offers the five countries, each with a flag, and every emblem named exists", () => {
-  assert.deepEqual(COUNTRY_CHOICES.map((choice) => choice.name), ["South Africa", "Pakistan", "Sudan", "United Kingdom", "United States"]);
+test("registration offers the supported countries, each with a flag, and every emblem named exists", () => {
+  assert.deepEqual(COUNTRY_CHOICES.map((choice) => choice.name), ["South Africa", "Zimbabwe", "Pakistan", "Sudan", "United Kingdom", "United States"]);
   for (const choice of COUNTRY_CHOICES) {
     assert.match(choice.flag, /^data:image\/svg\+xml,/, choice.code);
     assert.ok(choice.emblem, choice.code);

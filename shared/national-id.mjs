@@ -51,6 +51,7 @@ export const ID_RULES = {
   RW: { label: "National ID number", hint: "16 digits", length: 16, numeric: true, valid: (v) => /^1\d{15}$/.test(v) },
   UG: { label: "National ID number (NIN)", hint: "14 characters, starting CM or CF", length: 14, valid: (v) => /^C[MF][A-Z0-9]{12}$/.test(v) },
   ZM: { label: "NRC number", hint: "9 digits, for example 123456/78/1", length: 9, numeric: true, valid: (v) => digits(9).test(v) },
+  ZW: { label: "Zimbabwe national ID number", hint: "2 district digits, 5 or 6 digits, a letter, then 2 digits (for example 01-234567B89)", length: 11, valid: (v) => /^\d{2}\d{5,6}[A-Z]\d{2}$/.test(v) },
   IN: { label: "Aadhaar number", hint: "12 digits", length: 12, numeric: true, valid: (v) => /^[2-9]\d{11}$/.test(v) && verhoeff(v) },
   BD: { label: "National ID number", hint: "10, 13 or 17 digits", length: 17, numeric: true, valid: (v) => /^(\d{10}|\d{13}|\d{17})$/.test(v) },
   AE: { label: "Emirates ID number", hint: "15 digits, starting 784", length: 15, numeric: true, valid: (v) => /^784\d{12}$/.test(v) },

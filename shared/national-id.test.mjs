@@ -27,7 +27,7 @@ test("a South African number must have a believable birth date, a citizenship di
 
 test("each country is held to its own length and shape", () => {
   const good = { PK: "35202-4829175-3", NG: "52837461920", GH: "GHA-728391045-6", BW: "482619375", KE: "28473619", NA: "90051400385", EG: "29005142103857",
-    TZ: "19900514123450000127", RW: "1199080012345674", UG: "CM90051102ABCD", ZM: "482913/57/1", BD: "5283746192", AE: "784-1990-4829175-3" };
+    TZ: "19900514123450000127", RW: "1199080012345674", UG: "CM90051102ABCD", ZM: "482913/57/1", ZW: "63-123456-A78", BD: "5283746192", AE: "784-1990-4829175-3" };
   for (const [country, value] of Object.entries(good)) {
     assert.equal(ok(country, value), true, `${country} ${value}`);
     assert.equal(ok(country, value.slice(0, -2)), false, `${country} too short`);
