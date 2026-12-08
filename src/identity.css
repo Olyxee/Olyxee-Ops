@@ -11,6 +11,7 @@
 .idg-emblem > svg { box-sizing: content-box; padding: 17px; border-radius: 50%; background: #eef4ff; }
 .idg-emblem img { max-width: 120px; height: 76px; object-fit: contain; }
 .idg-emblem img.flag { width: 84px; height: 56px; border-radius: 8px; box-shadow: 0 0 0 1px rgba(0, 0, 0, .08), 0 6px 14px rgba(0, 0, 0, .14); }
+.idg-country-fallback { display: grid; place-items: center; width: 84px; height: 56px; border-radius: 8px; background: #f2f3f7; color: #5e6878; font-size: 18px; font-weight: 700; letter-spacing: .08em; box-shadow: 0 0 0 1px rgba(0, 0, 0, .08), 0 6px 14px rgba(0, 0, 0, .08); }
 .idg-sheet h2 { margin: 0 0 4px; color: #0b1220; font-size: 21px; font-weight: 700; letter-spacing: -.025em; }
 .idg-sheet p { margin: 0 0 14px; color: #66707f; font-size: 13.5px; line-height: 1.45; }
 .idg-sheet a.idg-more { color: #0a6cff; font-weight: 600; text-decoration: none; white-space: nowrap; }

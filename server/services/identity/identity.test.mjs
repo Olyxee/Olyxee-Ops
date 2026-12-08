@@ -18,8 +18,8 @@ function fakeDb() {
       if (text.startsWith("UPDATE")) { rows.filter((row) => row.email === params[0]).forEach((row) => { row.company_number = params[1]; }); return { rows: [] }; }
       if (text.includes("max(serial)")) return { rows: [{ next: rows.length + 1 }] };
       if (text.startsWith("INSERT")) {
-        const [email, country_code, id_last4, id_fingerprint, serial, company_number] = params;
-        rows.push({ email, country_code, id_last4, id_fingerprint, serial, company_number });
+        const [email, document_type, country_code, id_last4, id_fingerprint, serial, company_number] = params;
+        rows.push({ email, document_type, country_code, issuing_country_code: country_code, id_last4, id_fingerprint, serial, company_number });
         return { rows: [] };
       }
       if (text.includes("WHERE id_fingerprint")) return { rows: rows.filter((row) => row.id_fingerprint === params[0]) };
@@ -47,6 +47,15 @@ test("one registration per person and one person per number", async () => {
   await registerIdentity(db, { email: "a@x.test", countryCode: "ZA", idNumber: "8001015009087", secret, now });
   await assert.rejects(registerIdentity(db, { email: "a@x.test", countryCode: "PK", idNumber: "3520248291753", secret, now }), { status: 409 });
   await assert.rejects(registerIdentity(db, { email: "b@x.test", countryCode: "ZA", idNumber: "800101 5009 087", secret, now }), { status: 409 });
+});
+
+test("a passport can be registered without national-ID validation", async () => {
+  const db = fakeDb();
+  const identity = await registerIdentity(db, { email: "passport@x.test", documentType: "passport", issuingCountry: "ZW", documentNumber: "AB 48291753", secret, now });
+  assert.equal(identity.documentType, "passport");
+  assert.equal(identity.issuingCountry, "ZW");
+  assert.equal(identity.last4, "1753");
+  assert.equal((await identityFor(db, "passport@x.test")).documentType, "passport");
 });
 
 test("a wrong number or country saves nothing", async () => {

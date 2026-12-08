@@ -51,7 +51,7 @@ export const ID_RULES = {
   RW: { label: "National ID number", hint: "16 digits", length: 16, numeric: true, valid: (v) => /^1\d{15}$/.test(v) },
   UG: { label: "National ID number (NIN)", hint: "14 characters, starting CM or CF", length: 14, valid: (v) => /^C[MF][A-Z0-9]{12}$/.test(v) },
   ZM: { label: "NRC number", hint: "9 digits, for example 123456/78/1", length: 9, numeric: true, valid: (v) => digits(9).test(v) },
-  ZW: { label: "Zimbabwe national ID number", hint: "2 district digits, 5 or 6 digits, a letter, then 2 digits (for example 01-234567B89)", length: 11, valid: (v) => /^\d{2}\d{5,6}[A-Z]\d{2}$/.test(v) },
+  ZW: { label: "Zimbabwe national ID number", hint: "2 district digits, 5, 6 or 7 digits, a letter, then 2 digits (for example 01-234567B89)", length: 12, valid: (v) => /^\d{2}\d{5,7}[A-Z]\d{2}$/.test(v) },
   IN: { label: "Aadhaar number", hint: "12 digits", length: 12, numeric: true, valid: (v) => /^[2-9]\d{11}$/.test(v) && verhoeff(v) },
   BD: { label: "National ID number", hint: "10, 13 or 17 digits", length: 17, numeric: true, valid: (v) => /^(\d{10}|\d{13}|\d{17})$/.test(v) },
   AE: { label: "Emirates ID number", hint: "15 digits, starting 784", length: 15, numeric: true, valid: (v) => /^784\d{12}$/.test(v) },
@@ -78,5 +78,17 @@ export function checkNationalId(countryCode, input, now = new Date()) {
   if (!/^[A-Z0-9]+$/.test(value)) return { ok: false, error: "Use only letters and digits." };
   if (rule.numeric && /\D/.test(value)) return { ok: false, error: `Your ${rule.label} has digits only.` };
   if (madeUp(value) || !rule.valid(value, now)) return { ok: false, error: `That is not a valid ${rule.label}. Expected ${rule.hint}. Check each character.` };
+  return { ok: true, value };
+}
+
+/** Passport numbers vary by issuing country; validate only a conservative, international-safe envelope. */
+export function checkPassport(issuingCountry, input) {
+  const country = String(issuingCountry || "").toUpperCase();
+  if (!/^[A-Z]{2}$/.test(country)) return { ok: false, error: "Choose the passport issuing country." };
+  const raw = String(input || "").trim();
+  if (!raw) return { ok: false, error: "Enter your passport number." };
+  const value = raw.toUpperCase().replace(/[\s-]/g, "");
+  if (!/^[A-Z0-9]{6,20}$/.test(value)) return { ok: false, error: "Passport numbers must be 6 to 20 letters and digits." };
+  if (madeUp(value)) return { ok: false, error: "Enter the passport number exactly as printed on the document." };
   return { ok: true, value };
 }

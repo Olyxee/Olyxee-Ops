@@ -1,8 +1,8 @@
 import { useEffect, useState } from "react";
 import { createPortal } from "react-dom";
 import { ShieldCheck } from "lucide-react";
-import { COUNTRY_CHOICES, registrationDefault } from "../shared/countries.mjs";
-import { checkNationalId, idRule } from "../shared/national-id.mjs";
+import { COUNTRY_CHOICES, PASSPORT_COUNTRIES, registrationDefault } from "../shared/countries.mjs";
+import { checkNationalId, checkPassport, idRule } from "../shared/national-id.mjs";
 import "./identity.css";
 
 // Nobody can skip this. Until a person has registered their country and national ID number, the app is not even
@@ -10,7 +10,7 @@ import "./identity.css";
 // be made, it offers to try again.
 
 const POLICY_PAGE = "/why-we-need-your-id.html";
-type Choice = { code: string; name: string; flag: string; emblem?: string };
+type Choice = { code: string; name: string; flag?: string; emblem?: string };
 
 export function IdentityGate({ children }: { children: React.ReactNode }) {
   const [state, setState] = useState<{ status: "checking" | "registered" | "needed" | "unavailable"; readOnly: boolean }>({ status: "checking", readOnly: false });
@@ -18,7 +18,10 @@ export function IdentityGate({ children }: { children: React.ReactNode }) {
   const [attempt, setAttempt] = useState(0);
   // their own pick wins; until then, the country of their contact number (which may arrive after the first draw)
   const [picked, setCountry] = useState("");
-  const country = picked || registrationDefault(me.contactDetails);
+  const [documentType, setDocumentType] = useState<"national_id" | "passport">("national_id");
+  const [passportIssuer, setPassportIssuer] = useState("ZA");
+  const [passportIssuerOther, setPassportIssuerOther] = useState("");
+  const country = documentType === "passport" ? passportIssuer === "OTHER" ? passportIssuerOther.trim().toUpperCase() : passportIssuer : picked || registrationDefault(me.contactDetails);
   const [number, setNumber] = useState("");
   const [again, setAgain] = useState("");
   const [consent, setConsent] = useState(false);
@@ -36,7 +39,7 @@ export function IdentityGate({ children }: { children: React.ReactNode }) {
       return response.json();
     });
     read("/api/me/identity").then(async (result) => {
-      if (cancelled) return;
+    if (cancelled) return;
       if (!result || result.submitted) return setState({ status: "registered", readOnly: false });
       const person = await read("/api/me").catch(() => null);
       if (cancelled) return;
@@ -62,13 +65,14 @@ export function IdentityGate({ children }: { children: React.ReactNode }) {
 
   const submit = async (event: React.FormEvent) => {
     event.preventDefault();
-    const checked = checkNationalId(country, number);
+    const checked = documentType === "passport" ? checkPassport(country, number) : checkNationalId(country, number);
     if (!checked.ok) return setError(checked.error || "Check your ID number.");
-    if (checkNationalId(country, again).value !== checked.value) return setError("The two ID numbers do not match.");
+    const confirmed = documentType === "passport" ? checkPassport(country, again) : checkNationalId(country, again);
+    if (confirmed.value !== checked.value) return setError("The two document numbers do not match.");
     if (!consent) return setError("Confirm that the number is yours and may be used to issue your company ID.");
     setBusy(true); setError("");
     try {
-      const response = await fetch("/api/me/identity", { method: "POST", headers: { "Content-Type": "application/json" }, body: JSON.stringify({ countryCode: country, idNumber: checked.value }) });
+      const response = await fetch("/api/me/identity", { method: "POST", headers: { "Content-Type": "application/json" }, body: JSON.stringify({ documentType, issuingCountry: country, countryCode: country, documentNumber: checked.value }) });
       const result = await response.json().catch(() => ({}));
       if (!response.ok) throw new Error(result.error || "Your ID could not be saved. Please try again.");
       setNumber(""); setAgain(""); setIssued(result.companyNumber);
@@ -78,13 +82,15 @@ export function IdentityGate({ children }: { children: React.ReactNode }) {
   };
   const signOut = () => void fetch("/api/auth/logout", { method: "POST" }).finally(() => window.location.reload());
   const rule = idRule(country);
-  const field = { autoComplete: "off", spellCheck: false, maxLength: 26, inputMode: (rule.numeric ? "numeric" : "text") as "numeric" | "text" };
+  const field = { autoComplete: "off", spellCheck: false, maxLength: 26, inputMode: (documentType === "national_id" && rule.numeric ? "numeric" : "text") as "numeric" | "text" };
   // say what is wrong as soon as enough has been typed, not only on sending
   const typed = number.replace(/[\s\-/]/g, "").length;
-  const live = country && typed >= (country === "BD" ? 10 : rule.length === 20 && country !== "TZ" ? 6 : rule.length) ? checkNationalId(country, number) : null;
+  const live = country && typed >= (documentType === "passport" ? 6 : country === "BD" ? 10 : rule.length === 20 && country !== "TZ" ? 6 : rule.length)
+    ? documentType === "passport" ? checkPassport(country, number) : checkNationalId(country, number)
+    : null;
 
-  const chosen = COUNTRY_CHOICES.find((choice: Choice) => choice.code === country) as Choice | undefined;
-  const hint = !country ? "Choose your country to continue." : live ? live.ok ? "Looks right." : live.error : rule.hint;
+  const chosen = (documentType === "passport" ? PASSPORT_COUNTRIES : COUNTRY_CHOICES).find((choice: Choice) => choice.code === country) as Choice | undefined;
+  const hint = !country ? "Choose a country to continue." : live ? live.ok ? "Looks right." : live.error : documentType === "passport" ? "6 to 20 letters and digits, exactly as printed" : rule.hint;
 
   return createPortal(<div className="idg-backdrop">
     <div className="idg-sheet" role="dialog" aria-modal="true" aria-labelledby="idg-title">
@@ -94,7 +100,7 @@ export function IdentityGate({ children }: { children: React.ReactNode }) {
         {chosen ? chosen.emblem && !broken.includes(chosen.code)
           // if the picture cannot be loaded, the country's flag (which is built in) takes its place
           ? <img src={chosen.emblem} alt={`${chosen.name} national emblem`} onError={() => setBroken((codes) => [...codes, chosen.code])} />
-          : <img className="flag" src={chosen.flag} alt={`${chosen.name} flag`} />
+          : chosen.flag ? <img className="flag" src={chosen.flag} alt={`${chosen.name} flag`} /> : <span className="idg-country-fallback" aria-label={chosen.name}>{chosen.code}</span>
           : <ShieldCheck size={30} />}
       </div>
       {state.status === "unavailable" ? <>
@@ -111,20 +117,28 @@ export function IdentityGate({ children }: { children: React.ReactNode }) {
         <h2 id="idg-title">Verify your identity</h2>
         <p>{name ? `${name.split(" ")[0]}, your` : "Your"} company requires this before you can use Ops. <a className="idg-more" href={POLICY_PAGE} target="_blank" rel="noopener">Learn more</a></p>
         <div className="idg-group">
-          <label><span>Country</span>
-            <select value={country} onChange={(event) => { setCountry(event.target.value); setNumber(""); setAgain(""); setError(""); }} required>
-              <option value="" disabled>Select</option>
-              {COUNTRY_CHOICES.map((choice: Choice) => <option key={choice.code} value={choice.code}>{choice.name}</option>)}
+          <label><span>Document</span>
+            <select value={documentType} onChange={(event) => { const next = event.target.value as "national_id" | "passport"; setDocumentType(next); setNumber(""); setAgain(""); setError(""); }} required>
+              <option value="national_id">National identity document (ID)</option>
+              <option value="passport">Passport</option>
             </select>
           </label>
-          <label><span>ID number</span><input {...field} placeholder="Required" aria-label={country ? rule.label : "ID number"} value={number} onChange={(event) => { setNumber(event.target.value); setError(""); }} disabled={!country} aria-invalid={live ? !live.ok : undefined} /></label>
-          <label><span>Confirm</span><input {...field} placeholder="Enter it again" aria-label="Enter your ID number again" value={again} onChange={(event) => setAgain(event.target.value)} onPaste={(event) => event.preventDefault()} disabled={!country} /></label>
+          <label><span>{documentType === "passport" ? "Passport issuing country" : "Country"}</span>
+            <select value={documentType === "passport" ? passportIssuer : country} onChange={(event) => { if (documentType === "passport") { setPassportIssuer(event.target.value); setPassportIssuerOther(""); } else setCountry(event.target.value); setNumber(""); setAgain(""); setError(""); }} required>
+              <option value="" disabled>Select</option>
+              {(documentType === "passport" ? PASSPORT_COUNTRIES : COUNTRY_CHOICES).map((choice: Choice) => <option key={choice.code} value={choice.code}>{choice.name}</option>)}
+              {documentType === "passport" && <option value="OTHER">Other country</option>}
+            </select>
+          </label>
+          {documentType === "passport" && passportIssuer === "OTHER" && <label><span>Country code</span><input {...field} maxLength={2} placeholder="e.g. CA" aria-label="Two-letter issuing country code" value={passportIssuerOther} onChange={(event) => { setPassportIssuerOther(event.target.value.replace(/[^a-z]/gi, "").slice(0, 2)); setError(""); }} /></label>}
+          <label><span>{documentType === "passport" ? "Passport number" : "ID number"}</span><input {...field} placeholder="Required" aria-label={country ? documentType === "passport" ? "Passport number" : rule.label : "Document number"} value={number} onChange={(event) => { setNumber(event.target.value); setError(""); }} disabled={!country} aria-invalid={live ? !live.ok : undefined} /></label>
+          <label><span>Confirm</span><input {...field} placeholder="Enter it again" aria-label="Enter your document number again" value={again} onChange={(event) => setAgain(event.target.value)} onPaste={(event) => event.preventDefault()} disabled={!country} /></label>
         </div>
         <small className={`idg-hint${live ? live.ok ? " idg-good" : " idg-bad" : ""}`}>{country && !live ? `${rule.label}: ${hint}` : hint}</small>
         <label className="idg-consent"><input type="checkbox" checked={consent} onChange={(event) => setConsent(event.target.checked)} />
           <span>This is my own number and may be used to issue my company ID.</span></label>
         {error && <p className="idg-error" role="alert">{error}</p>}
-        <button type="submit" className="idg-primary" disabled={busy || !country || !checkNationalId(country, number).ok || !again || !consent}>{busy ? "Saving…" : "Continue"}</button>
+        <button type="submit" className="idg-primary" disabled={busy || !country || !(documentType === "passport" ? checkPassport(country, number) : checkNationalId(country, number)).ok || !again || !consent}>{busy ? "Saving…" : "Continue"}</button>
         <div className="idg-foot"><button type="button" className="idg-link" onClick={signOut}>Sign out</button>{state.readOnly && <span>Read-only preview: nothing is saved</span>}</div>
       </form>}
     </div>

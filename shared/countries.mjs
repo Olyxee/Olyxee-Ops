@@ -36,6 +36,9 @@ export const COUNTRY_CHOICES = REGISTRATION.map(([code, emblem]) => {
   return { code, name: country.name, flag: country.flag, emblem };
 });
 
+// Passport issuers are not limited to the countries currently enabled for national-ID registration.
+export const PASSPORT_COUNTRIES = COUNTRIES.map(({ code, name, flag }) => ({ code, name, flag }));
+
 /** The country selected when the form opens: the one their contact number points to, otherwise South Africa. */
 export function registrationDefault(phone) {
   const found = countryFromPhone(phone)?.code;

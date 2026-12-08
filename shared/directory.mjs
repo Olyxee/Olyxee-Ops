@@ -1,7 +1,7 @@
 // Everyone signed in can look anyone up: name, work email, title, function and who they report to. The rest of a
 // person's record (contact details, GitHub, sign-in state, activity) stays with the people who could already see it.
 
-export const DIRECTORY_FIELDS = ["id", "name", "email", "position", "department", "employmentType", "role", "accessRole", "accountStatus", "active", "avatarUrl", "source", "employmentStatus", "reportsTo", "employeeNumber", "orgManaged"];
+export const DIRECTORY_FIELDS = ["id", "name", "email", "position", "department", "employmentType", "role", "accessRole", "accountStatus", "active", "avatarUrl", "source", "employmentStatus", "reportsTo", "employeeNumber", "countryCode", "identityDocumentType", "identityIssuingCountry", "orgManaged"];
 
 const isCurrent = (person) => person.active !== false && person.accountStatus !== "Suspended";
 const latest = (...times) => times.filter(Boolean).sort((a, b) => (Date.parse(b) || 0) - (Date.parse(a) || 0))[0];
@@ -58,7 +58,7 @@ export function cardCircle(me, people, led = new Set()) {
 export function withoutCardDetails(people, circle) {
   return people.map((person) => {
     if (circle.has(person.id)) return person;
-    const { employeeNumber, countryCode, ...rest } = person;
+    const { employeeNumber, countryCode, identityDocumentType, identityIssuingCountry, ...rest } = person;
     return rest;
   });
 }

@@ -10,7 +10,7 @@ import { Lanyard, useLanyard } from "./Lanyard";
 // holder's country, and swings when the page loads. Download and flip sit at the top; the download holds both sides.
 
 export type IdCardLevel = "Executive" | "Manager" | "Employee" | "Intern";
-export type IdCardPerson = { name: string; email: string; avatarUrl?: string; employeeNumber?: string; countryCode?: string; contactDetails?: string };
+export type IdCardPerson = { name: string; email: string; avatarUrl?: string; employeeNumber?: string; countryCode?: string; identityDocumentType?: "national_id" | "passport"; identityIssuingCountry?: string; contactDetails?: string };
 type Props = { person: IdCardPerson; title: string; level: IdCardLevel; department?: string; avatar: React.ReactNode; onError: (message: string) => void; viewOnly?: boolean };
 
 // gradient from the first colour to the second, text in the accent, and the pattern laid over the coloured shapes
@@ -34,7 +34,7 @@ const STATEMENT = "This card identifies its holder at Olyxee and Blackroid. If f
 
 const phoneOf = (person: IdCardPerson) => (/\+?\d[\d\s()-]{6,}/.exec(person.contactDetails || "")?.[0] || "").trim();
 const detailsOf = (person: IdCardPerson, department?: string) => ([
-  ["ID No", person.employeeNumber], ["Dept", department], ["Email", person.email], ["Phone", phoneOf(person)],
+  ["Company ID", person.employeeNumber], ["Document", person.identityDocumentType === "passport" ? "Passport" : "National ID"], ["Dept", department], ["Email", person.email], ["Phone", phoneOf(person)],
 ] as [string, string | undefined][]).map(([label, value]) => [label, label === "ID No" ? value || "—" : value] as const).filter((row): row is [string, string] => Boolean(row[1]));
 
 function Barcode({ value }: { value: string }) {

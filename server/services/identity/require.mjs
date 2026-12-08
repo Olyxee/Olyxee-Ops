@@ -12,7 +12,7 @@ export function createIdentityRequirement({ lookup }) {
     const email = String(request.appAccount?.email || "").trim().toLowerCase();
     if (registered.has(email)) return next();
     try {
-      if (!(await lookup(email))) return response.status(403).json({ error: "Register your national ID to continue.", code: "identity_required" });
+      if (!(await lookup(email))) return response.status(403).json({ error: "Register an identity document to continue.", code: "identity_required" });
     } catch (error) {
       console.error("Identity check failed:", error instanceof Error ? error.message : "Unknown error");
       return response.status(503).json({ error: "Your registration could not be checked. Please try again." });

@@ -1,6 +1,6 @@
 import test from "node:test";
 import assert from "node:assert/strict";
-import { checkNationalId } from "./national-id.mjs";
+import { checkNationalId, checkPassport } from "./national-id.mjs";
 
 // All numbers here are invented. 8001015009087 is the widely published South African sample.
 const now = new Date("2026-06-01T00:00:00Z");
@@ -27,7 +27,7 @@ test("a South African number must have a believable birth date, a citizenship di
 
 test("each country is held to its own length and shape", () => {
   const good = { PK: "35202-4829175-3", NG: "52837461920", GH: "GHA-728391045-6", BW: "482619375", KE: "28473619", NA: "90051400385", EG: "29005142103857",
-    TZ: "19900514123450000127", RW: "1199080012345674", UG: "CM90051102ABCD", ZM: "482913/57/1", ZW: "63-123456-A78", BD: "5283746192", AE: "784-1990-4829175-3" };
+    TZ: "19900514123450000127", RW: "1199080012345674", UG: "CM90051102ABCD", ZM: "482913/57/1", ZW: "63-1234567-A78", BD: "5283746192", AE: "784-1990-4829175-3" };
   for (const [country, value] of Object.entries(good)) {
     assert.equal(ok(country, value), true, `${country} ${value}`);
     assert.equal(ok(country, value.slice(0, -2)), false, `${country} too short`);
@@ -36,6 +36,12 @@ test("each country is held to its own length and shape", () => {
   assert.equal(ok("PK", "95202-4829175-3"), false, "no province 9");
   assert.equal(ok("PK", "35202-0000000-3"), false);
   assert.equal(ok("AE", "123-1990-4829175-3"), false);
+});
+
+test("passports use a country-neutral alphanumeric rule", () => {
+  assert.deepEqual(checkPassport("ZW", "AB 48291753"), { ok: true, value: "AB48291753" });
+  assert.equal(checkPassport("ZA", "12345").ok, false);
+  assert.equal(checkPassport("ZA", "AB#48291753").ok, false);
 });
 
 test("check digits catch a single mistyped digit where a country has them", () => {

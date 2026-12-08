@@ -20,8 +20,8 @@ export function registerIdentityRoutes(app, { db, requireAuth, requireAccount, s
   }));
 
   app.post("/api/me/identity", ...base, handle(async (request, response) => {
-    const { countryCode, idNumber } = request.body || {};
-    const identity = await registerIdentity(db, { email: request.appAccount.email, countryCode, idNumber, secret });
+    const { documentType, countryCode, issuingCountry, idNumber, documentNumber } = request.body || {};
+    const identity = await registerIdentity(db, { email: request.appAccount.email, documentType, countryCode, issuingCountry, idNumber, documentNumber, secret });
     response.status(201).json({ submitted: true, ...identity });
   }));
 }

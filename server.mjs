@@ -332,6 +332,8 @@ app.get("/api/me", requireAuth, requireAccount, async (request, response) => {
     // empty until this person has registered their national ID
     employeeNumber: identity?.companyNumber,
     countryCode: identity?.countryCode,
+    identityDocumentType: identity?.documentType,
+    identityIssuingCountry: identity?.issuingCountry,
     name: profile.displayName || person?.name || account.display_name || account.email,
     email: account.email,
     employmentType: (orgEnabled() && orgDb && person?.external_id
@@ -669,13 +671,15 @@ app.get("/api/people", requireAuth, requireAccount, async (request, response) =>
     // Everyone can find everyone (name, email, title, function); full records stay limited as above.
     // Recently signed-in people come first.
     const activity = new Map(people.map((person) => [person.id, Math.max(onlinePresence.get(person.id) || 0, Date.parse(person.lastSeenAt) || 0, Date.parse(person.lastLoginAt) || 0)]));
-    // company IDs come only from ID registration
+    // company IDs and document metadata come only from ID registration
     await replaceLegacyNumbers();
     const identities = orgDb ? await identitiesByEmail(orgDb).catch(() => new Map()) : new Map();
     for (const person of [...people, ...visiblePeople]) {
       const identity = identities.get(String(person.email || "").trim().toLowerCase());
       person.employeeNumber = identity?.companyNumber;
       person.countryCode = identity?.countryCode;
+      person.identityDocumentType = identity?.documentType;
+      person.identityIssuingCountry = identity?.issuingCountry;
     }
     const listed = orderByRecentActivity(withDirectory(people, visiblePeople, { activity: ["Superadmin", "Admin", "Manager"].includes(role) }), activity);
     // company IDs and countries go only to administrators and to the people someone works with
